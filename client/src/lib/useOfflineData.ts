@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { useAccountId } from "@/lib/accountContext";
 import {
   IN_STOCK_CACHE_KEY,
   productsListCacheKey,
@@ -32,44 +33,52 @@ export interface OfflineAwareList<T> {
   savedAt: number | null;
 }
 
+function isAccessDenied(error: { data?: { code?: string } | null } | null): boolean {
+  return error?.data?.code === "UNAUTHORIZED" || error?.data?.code === "FORBIDDEN";
+}
+
 /**
  * products.list with an offline safety net: successful responses are saved
  * on-device, and when a later fetch fails the last saved data is returned
  * (flagged via isOfflineSnapshot) instead of undefined.
  */
 export function useOfflineProductsList(input: { type?: string; status?: string; search?: string }): OfflineAwareList<any> {
+  const accountId = useAccountId();
   const query = trpc.products.list.useQuery(input);
   const cacheKey = productsListCacheKey(input);
+  const accessDenied = isAccessDenied(query.error) || query.data?.some((product) => product.userId !== accountId);
 
   useEffect(() => {
-    if (query.data) saveOfflineSnapshot(cacheKey, query.data);
-  }, [query.data, cacheKey]);
+    if (!accessDenied && query.data && !query.error) saveOfflineSnapshot(accountId, cacheKey, query.data);
+  }, [accountId, accessDenied, query.data, query.error, cacheKey]);
 
   const fallback = useMemo(() => {
-    if (query.data || !query.error) return null;
-    return resolveProductsListFallback<any>(input);
+    if (accessDenied || query.data || !query.error) return null;
+    return resolveProductsListFallback<any>(accountId, input);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query.data, query.error, cacheKey]);
+  }, [accountId, accessDenied, query.data, query.error, cacheKey]);
 
-  if (query.data) return { data: query.data, isOfflineSnapshot: false, savedAt: null };
+  if (!accessDenied && query.data) return { data: query.data, isOfflineSnapshot: false, savedAt: null };
   if (fallback) return { data: fallback.data, isOfflineSnapshot: true, savedAt: fallback.savedAt };
   return { data: undefined, isOfflineSnapshot: false, savedAt: null };
 }
 
 /** products.inStock with the same snapshot safety net (used by the sale form's product picker). */
 export function useOfflineInStock(): OfflineAwareList<any> {
+  const accountId = useAccountId();
   const query = trpc.products.inStock.useQuery();
+  const accessDenied = isAccessDenied(query.error) || query.data?.some((product) => product.userId !== accountId);
 
   useEffect(() => {
-    if (query.data) saveOfflineSnapshot(IN_STOCK_CACHE_KEY, query.data);
-  }, [query.data]);
+    if (!accessDenied && query.data && !query.error) saveOfflineSnapshot(accountId, IN_STOCK_CACHE_KEY, query.data);
+  }, [accountId, accessDenied, query.data, query.error]);
 
   const fallback = useMemo(() => {
-    if (query.data || !query.error) return null;
-    return readOfflineSnapshot<any[]>(IN_STOCK_CACHE_KEY);
-  }, [query.data, query.error]);
+    if (accessDenied || query.data || !query.error) return null;
+    return readOfflineSnapshot<any[]>(accountId, IN_STOCK_CACHE_KEY);
+  }, [accountId, accessDenied, query.data, query.error]);
 
-  if (query.data) return { data: query.data, isOfflineSnapshot: false, savedAt: null };
+  if (!accessDenied && query.data) return { data: query.data, isOfflineSnapshot: false, savedAt: null };
   if (fallback) return { data: fallback.data, isOfflineSnapshot: true, savedAt: fallback.savedAt };
   return { data: undefined, isOfflineSnapshot: false, savedAt: null };
 }

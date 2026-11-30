@@ -12,12 +12,14 @@ describe("Tốc độ mở app (PWA)", () => {
   it("service worker mở trang theo kiểu stale-while-revalidate và chỉ cache phản hồi ok", () => {
     const sw = read("client/public/sw.js");
     expect(sw).toContain("stale-while-revalidate");
-    expect(sw).toContain("tcg-app-shell-v10");
+    expect(sw).toContain("tcg-app-shell-v11");
     expect(sw).toContain('request.mode === "navigate"');
     // Trang lỗi của nhà cung cấp (vd 503) không bao giờ được lưu làm vỏ app.
-    expect(sw).toContain("fresh.ok");
+    expect(sw).toContain("!response.ok");
+    expect(sw).toContain('response.headers.get("content-type")');
+    expect(sw).toContain('id="root"');
     // /api/ vẫn tuyệt đối không qua cache.
-    expect(sw).toContain('url.pathname.startsWith("/api/")');
+    expect(sw).toContain('pathname.startsWith("/api/")');
   });
 
   it("App.tsx tải lười mọi trang theo route trong Suspense", () => {

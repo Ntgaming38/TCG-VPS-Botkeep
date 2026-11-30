@@ -1,0 +1,9 @@
+**/.git
+**/.env
+**/.env.*
+**/.npmrc
+**/node_modules
+**/dist
+**/uploads
+**/data-backups
+**/.private-backups

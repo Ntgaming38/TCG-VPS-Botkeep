@@ -1,12 +1,14 @@
-import { createHash, randomInt } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import nodemailer from "nodemailer";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { emailAuthChallenges } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { ENV } from "./env";
 
 export const OTP_TTL_MINUTES = 10;
 export const OTP_MAX_ATTEMPTS = 5;
+
+export class EmailOtpVerificationError extends Error {}
 
 export function isEmailOtpConfigured() {
   return Boolean(ENV.smtpUser && ENV.smtpPass);
@@ -76,19 +78,29 @@ export async function consumeEmailOtp(email: string, purpose: "registration" | "
   const [challenge] = await db.select().from(emailAuthChallenges)
     .where(and(eq(emailAuthChallenges.email, email), eq(emailAuthChallenges.purpose, purpose)))
     .limit(1);
-  if (!challenge) throw new Error("Mã xác nhận không tồn tại hoặc đã hết hạn. Hãy yêu cầu mã mới.");
-  if (challenge.expiresAt.getTime() < Date.now()) {
-    await db.delete(emailAuthChallenges).where(eq(emailAuthChallenges.id, challenge.id));
-    throw new Error("Mã xác nhận đã hết hạn. Hãy yêu cầu mã mới.");
-  }
+  const invalid = () => new EmailOtpVerificationError("Mã xác nhận không hợp lệ hoặc đã hết hạn. Hãy yêu cầu mã mới nếu cần.");
+  if (!challenge || challenge.expiresAt.getTime() <= Date.now()) throw invalid();
   if (challenge.attempts >= OTP_MAX_ATTEMPTS) {
-    await db.delete(emailAuthChallenges).where(eq(emailAuthChallenges.id, challenge.id));
-    throw new Error("Nhập sai quá nhiều lần. Hãy yêu cầu mã mới.");
+    throw new EmailOtpVerificationError("Nhập sai quá nhiều lần. Hãy yêu cầu mã mới.");
   }
-  if (challenge.codeHash !== hashCode(email, purpose, code.trim())) {
-    await db.update(emailAuthChallenges).set({ attempts: challenge.attempts + 1 }).where(eq(emailAuthChallenges.id, challenge.id));
-    throw new Error(`Mã xác nhận không đúng (còn ${OTP_MAX_ATTEMPTS - challenge.attempts - 1} lần thử).`);
+
+  // Match the selected challenge revision and recheck its limits in the write.
+  // The row can change between reading it and validating a submitted code.
+  const activeChallenge = and(
+    eq(emailAuthChallenges.id, challenge.id),
+    eq(emailAuthChallenges.codeHash, challenge.codeHash),
+    eq(emailAuthChallenges.expiresAt, challenge.expiresAt),
+    gt(emailAuthChallenges.expiresAt, sql`CURRENT_TIMESTAMP`),
+    lt(emailAuthChallenges.attempts, OTP_MAX_ATTEMPTS),
+  );
+  const submittedHash = Buffer.from(hashCode(email, purpose, code.trim()));
+  const storedHash = Buffer.from(challenge.codeHash);
+  if (storedHash.length !== submittedHash.length || !timingSafeEqual(storedHash, submittedHash)) {
+    await db.update(emailAuthChallenges).set({ attempts: sql`${emailAuthChallenges.attempts} + 1` }).where(activeChallenge);
+    throw new EmailOtpVerificationError("Mã xác nhận không đúng.");
   }
-  await db.delete(emailAuthChallenges).where(eq(emailAuthChallenges.id, challenge.id));
+
+  const [deleted] = await db.delete(emailAuthChallenges).where(activeChallenge);
+  if (deleted.affectedRows !== 1) throw invalid();
   return challenge;
 }

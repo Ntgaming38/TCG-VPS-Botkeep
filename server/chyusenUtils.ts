@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { hostMatchesDomain, isStandardWebUrl } from "./outboundFetch";
 
 export const CHYUSEN_TIMEZONE = "Asia/Tokyo";
 export const ALLOWED_CHYUSEN_HOSTS = [
@@ -24,12 +25,12 @@ export function validatePublicChyusenUrl(rawUrl: string): { valid: boolean; norm
     return { valid: false, reason: "URL không hợp lệ." };
   }
 
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
+  if (!isStandardWebUrl(url)) {
     return { valid: false, reason: "Chỉ hỗ trợ URL HTTP hoặc HTTPS công khai." };
   }
 
   const host = url.hostname.toLowerCase();
-  const isAllowedPublisher = ALLOWED_CHYUSEN_HOSTS.some((allowed) => host === allowed || host.endsWith(`.${allowed}`));
+  const isAllowedPublisher = ALLOWED_CHYUSEN_HOSTS.some((allowed) => hostMatchesDomain(host, allowed));
   const xMatch = host === "x.com" || host === "www.x.com";
   const xParts = url.pathname.split("/").filter(Boolean);
   const isOfficialXPost = xMatch

@@ -1,66 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation } from 'wouter';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { clsx } from 'clsx';
+import { announceBrowserSessionReset } from "@/lib/browserAccountData";
 
 type AuthScreen = "login" | "register" | "forgot";
-
-const REMEMBER_LOGIN_KEY = "tcg.remember_login";
-const REMEMBER_LOGIN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-
-type RememberedLogin = { email: string; password: string; savedAt: number };
-
-function readRememberedLogin(): RememberedLogin | null {
-  try {
-    const raw = localStorage.getItem(REMEMBER_LOGIN_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<RememberedLogin> | null;
-    if (
-      !parsed ||
-      typeof parsed.email !== "string" ||
-      typeof parsed.password !== "string" ||
-      typeof parsed.savedAt !== "number"
-    ) {
-      localStorage.removeItem(REMEMBER_LOGIN_KEY);
-      return null;
-    }
-    if (Date.now() - parsed.savedAt > REMEMBER_LOGIN_TTL_MS) {
-      localStorage.removeItem(REMEMBER_LOGIN_KEY);
-      return null;
-    }
-    return { email: parsed.email, password: parsed.password, savedAt: parsed.savedAt };
-  } catch {
-    return null;
-  }
-}
-
-function writeRememberedLogin(email: string, password: string) {
-  try {
-    localStorage.setItem(
-      REMEMBER_LOGIN_KEY,
-      JSON.stringify({ email, password, savedAt: Date.now() } satisfies RememberedLogin),
-    );
-  } catch {}
-}
-
-function clearRememberedLogin() {
-  try {
-    localStorage.removeItem(REMEMBER_LOGIN_KEY);
-  } catch {}
-}
 
 export default function Login() {
   const [, setLocation] = useLocation();
   const [screen, setScreen] = useState<AuthScreen>("login");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState(() => readRememberedLogin()?.email ?? "");
-  const [password, setPassword] = useState(() => readRememberedLogin()?.password ?? "");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
-  const [rememberMe, setRememberMe] = useState(() => Boolean(readRememberedLogin()));
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState(() => {
     const reason = new URLSearchParams(window.location.search).get("authError");
     if (reason === "google_not_configured") return "Google chưa được cấu hình trên máy chủ.";
@@ -78,7 +35,7 @@ export default function Login() {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `Lỗi ${res.status}`);
+      throw new Error(err.error || err.message || `Lỗi ${res.status}`);
     }
     return res.json();
   };
@@ -91,20 +48,18 @@ export default function Login() {
     try {
       if (screen === "login") {
         await post("/api/auth/login", { email, password, rememberMe });
-        if (rememberMe) writeRememberedLogin(email.trim(), password);
-        else clearRememberedLogin();
+        announceBrowserSessionReset();
         setLocation("/thong-ke");
         window.location.href = "/thong-ke";
       } else if (screen === "register") {
         await post("/api/auth/register", { name, email, password, rememberMe });
-        if (rememberMe) writeRememberedLogin(email.trim(), password);
-        else clearRememberedLogin();
+        announceBrowserSessionReset();
         setLocation("/thong-ke");
         window.location.href = "/thong-ke";
       } else if (!otpSent) {
         await post("/api/auth/password/forgot", { email });
         setOtpSent(true);
-        setNotice("Đã gửi mã xác nhận 6 số qua Gmail. Mã có hiệu lực 10 phút.");
+        setNotice("Nếu email đã đăng ký, mã xác nhận đã được gửi và có hiệu lực 10 phút.");
       } else {
         await post("/api/auth/password/reset", { email, code: otpCode, password });
         setNotice("Đã đặt lại mật khẩu. Hãy đăng nhập bằng mật khẩu mới.");

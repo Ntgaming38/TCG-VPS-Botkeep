@@ -5,13 +5,13 @@ import { COOKIE_NAME, DEFAULT_SESSION_MS, REMEMBERED_SESSION_MS } from "@shared/
 import { ENV } from "./env";
 import { getSessionCookieOptions } from "./cookies";
 import { hashPassword } from "./passwordAuth";
-import { consumeEmailOtp, isEmailOtpConfigured, issueEmailOtp } from "./emailOtp";
+import { consumeEmailOtp, EmailOtpVerificationError, isEmailOtpConfigured, issueEmailOtp } from "./emailOtp";
 import { sdk } from "./sdk";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function normalizeEmail(value: unknown) {
-  return typeof value === "string" ? value.trim().toLowerCase() : "";
+  return typeof value === "string" && value.length <= 320 ? value.trim().toLowerCase() : "";
 }
 
 function sendSession(req: Request, res: Response, user: NonNullable<Awaited<ReturnType<typeof db.getUserByOpenId>>>, rememberMe: boolean) {
@@ -63,12 +63,11 @@ export function registerEmailAuthRoutes(app: Express) {
     if (!isEmailOtpConfigured()) return res.status(503).json({ error: "Máy chủ chưa cấu hình Gmail nên chưa gửi được mã xác nhận." });
     try {
       const credential = await db.getAuthCredentialByEmail(email);
-      if (!credential) return res.status(404).json({ error: "Email chưa được đăng ký tài khoản" });
-      await issueEmailOtp(email, "password_reset");
+      if (credential) await issueEmailOtp(email, "password_reset");
       return res.json({ ok: true });
     } catch (error) {
       console.error("[EmailAuth] forgot password failed", error);
-      return res.status(500).json({ error: error instanceof Error ? error.message : "Không thể gửi mã xác nhận." });
+      return res.status(500).json({ error: "Không thể gửi mã xác nhận. Vui lòng thử lại." });
     }
   });
   app.post("/api/auth/password/reset", async (req: Request, res: Response) => {
@@ -80,14 +79,15 @@ export function registerEmailAuthRoutes(app: Express) {
     if (password.length < 8 || password.length > 128) return res.status(400).json({ error: "Mật khẩu mới cần từ 8 đến 128 ký tự" });
     try {
       const credential = await db.getAuthCredentialByEmail(email);
-      if (!credential) return res.status(404).json({ error: "Email chưa được đăng ký tài khoản" });
+      if (!credential) throw new EmailOtpVerificationError("Mã xác nhận không hợp lệ hoặc đã hết hạn. Hãy yêu cầu mã mới nếu cần.");
       await consumeEmailOtp(email, "password_reset", code);
       await db.upsertAuthCredential(credential.userId, email, await hashPassword(password));
       await db.revokeAllUserSessions(credential.userId);
       return res.json({ ok: true });
     } catch (error) {
-      console.error("[EmailAuth] reset password failed", error);
-      return res.status(400).json({ error: error instanceof Error ? error.message : "Không thể đặt lại mật khẩu." });
+      if (error instanceof EmailOtpVerificationError) return res.status(400).json({ error: error.message });
+      console.error("[EmailAuth] reset password failed", (error as { code?: string })?.code);
+      return res.status(500).json({ error: "Không thể đặt lại mật khẩu. Vui lòng thử lại." });
     }
   });
 }

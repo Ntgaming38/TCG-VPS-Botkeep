@@ -1,81 +1,108 @@
+import { MySqlDialect } from "drizzle-orm/mysql-core";
+import type { SQL } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { chyusenEntries, chyusenNotifications, chyusenSources, products, purchases, sales, trashItems } from "../drizzle/schema";
 
-const inserted: unknown[] = [];
-const updated: unknown[] = [];
-const trashMocks = vi.hoisted(() => ({ getTrashItem: vi.fn(), markTrashItemRestored: vi.fn() }));
-const { getTrashItem, markTrashItemRestored } = trashMocks;
-
-const fakeDb = {
-  insert: vi.fn(() => ({ values: vi.fn(async (values: unknown) => inserted.push(values)) })),
-  update: vi.fn(() => ({
-    set: vi.fn((values: unknown) => {
-      updated.push(values);
-      return { where: vi.fn(async () => undefined) };
-    }),
-  })),
-};
-
-vi.mock("./db", () => ({ getDb: vi.fn(async () => fakeDb) }));
-vi.mock("./trashDb", () => ({ getTrashItem: trashMocks.getTrashItem, markTrashItemRestored: trashMocks.markTrashItemRestored }));
+const dbMock = vi.hoisted(() => ({ getDb: vi.fn() }));
+vi.mock("./db", () => dbMock);
 
 import { restoreTrashItem } from "./trashRestore";
 
-function activeItem(entityType: string, snapshot: unknown) {
-  return { id: 71, entityType, entityId: 18, title: "Bản ghi thử nghiệm", snapshot: JSON.stringify(snapshot) };
+const inserted: Array<{ table: unknown; values: unknown }> = [];
+const updated: Array<{ table: unknown; values: unknown; predicate: SQL }> = [];
+const records: unknown[][] = [];
+const dialect = new MySqlDialect();
+
+const tx = {
+  select: vi.fn(() => ({
+    from: () => ({
+      where: () => ({
+        for: () => {
+          const rows = records.shift() ?? [];
+          return Object.assign(Promise.resolve(rows), { limit: async () => rows });
+        },
+        limit: async () => records.shift() ?? [],
+      }),
+    }),
+  })),
+  insert: vi.fn((table: unknown) => ({
+    values: async (values: unknown) => {
+      inserted.push({ table, values });
+      return [{ insertId: 101 }];
+    },
+  })),
+  update: vi.fn((table: unknown) => ({
+    set: (values: unknown) => ({
+      where: async (predicate: SQL) => { updated.push({ table, values, predicate }); },
+    }),
+  })),
+};
+const transaction = vi.fn(async (callback: (executor: typeof tx) => Promise<unknown>) => callback(tx));
+
+const product = { id: 18, name: "Pikachu", type: "card", userId: 1, quantity: 3, createdAt: "2026-01-01T00:00:00.000Z" };
+const purchase = { id: 20, productId: 18, userId: 1, price: "100.00", totalPrice: "100.00" };
+const sale = { id: 21, productId: 18, userId: 1, salePrice: "120.00", totalRevenue: "120.00" };
+
+function activeItem(entityType: string, entityId: number, snapshot: unknown) {
+  return { id: 71, entityType, entityId, title: "Bản ghi thử nghiệm", snapshot: JSON.stringify(snapshot) };
 }
 
 describe("trash restore", () => {
   beforeEach(() => {
-    inserted.splice(0);
-    updated.splice(0);
+    inserted.length = 0;
+    updated.length = 0;
+    records.length = 0;
     vi.clearAllMocks();
+    dbMock.getDb.mockResolvedValue({ transaction });
   });
 
-  it("khôi phục sản phẩm cùng các giao dịch mua và bán phụ thuộc", async () => {
-    getTrashItem.mockResolvedValue(activeItem("product", {
-      product: { id: 18, userId: 1, name: "Pikachu", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
-      purchases: [{ id: 20, productId: 18, userId: 1, purchaseDate: "2026-01-01T00:00:00.000Z" }],
-      sales: [{ id: 21, productId: 18, userId: 1, saleDate: "2026-01-02T00:00:00.000Z" }],
-    }));
-
+  it("uses the new product ID for dependent records and the authenticated owner for all inserts", async () => {
+    records.push([activeItem("product", 18, { product, purchases: [purchase], sales: [sale] })]);
     await expect(restoreTrashItem(1, 71)).resolves.toMatchObject({ entityType: "product", restored: true });
-    expect(inserted).toHaveLength(3);
-    expect(markTrashItemRestored).toHaveBeenCalledWith(1, 71);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(inserted).toEqual([
+      { table: products, values: expect.objectContaining({ name: product.name, userId: 1 }) },
+      { table: purchases, values: [expect.objectContaining({ productId: 101, userId: 1 })] },
+      { table: sales, values: [expect.objectContaining({ productId: 101, userId: 1 })] },
+    ]);
+    expect(inserted[0].values).not.toHaveProperty("id");
+    expect(updated[0].table).toBe(trashItems);
   });
 
-  it("khôi phục giao dịch mua hoặc bán cùng trạng thái sản phẩm trước khi xóa", async () => {
-    getTrashItem.mockResolvedValueOnce(activeItem("purchase", {
-      purchase: { id: 20, productId: 18, userId: 1, purchaseDate: "2026-01-01T00:00:00.000Z" },
-      product: { id: 18, userId: 1, name: "Pikachu", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
-      productDeleted: false,
-    }));
-    await restoreTrashItem(1, 71);
+  it.each([["purchase", purchase], ["sale", sale]] as const)(
+    "updates an owned product when restoring a %s",
+    async (type, row) => {
+      records.push([activeItem(type, row.id, { [type]: row, product })], [{ id: product.id }]);
+      await restoreTrashItem(1, 71);
+      expect(updated[0]).toMatchObject({ table: products, values: expect.objectContaining({ quantity: 3 }) });
+      expect(updated[0].values).not.toHaveProperty("userId");
+      expect(dialect.sqlToQuery(updated[0].predicate)).toMatchObject({
+        sql: expect.stringContaining("`products`.`userId`"),
+        params: [product.id, 1],
+      });
+      expect(inserted).toHaveLength(1);
+    }
+  );
 
-    getTrashItem.mockResolvedValueOnce(activeItem("sale", {
-      sale: { id: 21, productId: 18, userId: 1, saleDate: "2026-01-02T00:00:00.000Z" },
-      product: { id: 18, userId: 1, name: "Pikachu", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" },
-    }));
-    await restoreTrashItem(1, 71);
-
-    expect(updated.length).toBeGreaterThanOrEqual(2);
-    expect(inserted.length).toBeGreaterThanOrEqual(2);
+  it("keeps the trash item available when the matching owned product is unavailable", async () => {
+    records.push([activeItem("sale", sale.id, { sale, product })], []);
+    await expect(restoreTrashItem(1, 71)).rejects.toThrow("Sản phẩm liên quan");
+    expect(updated).toEqual([]);
+    expect(inserted).toEqual([]);
   });
 
-  it("khôi phục Chyusen, nguồn theo dõi và thông báo đã xóa", async () => {
-    getTrashItem.mockResolvedValueOnce(activeItem("chyusen", {
-      entry: { id: 18 },
-      sources: [{ id: 30, isActive: 0, nextCheckAt: null }],
-    }));
-    await restoreTrashItem(1, 71);
+  it("rejects a snapshot with missing required data before making changes", async () => {
+    records.push([activeItem("product", product.id, { product: { id: product.id } })]);
+    await expect(restoreTrashItem(1, 71)).rejects.toThrow("Dữ liệu trong Thùng rác không hợp lệ");
+    expect(updated).toEqual([]);
+    expect(inserted).toEqual([]);
+  });
 
-    getTrashItem.mockResolvedValueOnce(activeItem("source", { source: { id: 30, userId: 1, sourceUrl: "https://example.com", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" } }));
+  it("restores a Chyusen and its paused sources from database ownership and state", async () => {
+    const entry = { id: 18, title: "Chyusen Pikachu", productName: "Pikachu" };
+    records.push([activeItem("chyusen", entry.id, { entry })], [{ id: entry.id }], [{ id: 30, activeBeforeEntryDelete: 0 }]);
     await restoreTrashItem(1, 71);
-
-    getTrashItem.mockResolvedValueOnce(activeItem("notification", { notification: { id: 40 } }));
-    await restoreTrashItem(1, 71);
-
-    expect(updated.length).toBeGreaterThanOrEqual(4);
-    expect(inserted.length).toBeGreaterThanOrEqual(1);
-    expect(markTrashItemRestored).toHaveBeenCalledTimes(3);
+    expect(updated.map(({ table }) => table)).toEqual([chyusenEntries, chyusenNotifications, chyusenSources, trashItems]);
+    expect(updated[2].values).toMatchObject({ isActive: 0, pausedByEntryDelete: 0 });
   });
 });

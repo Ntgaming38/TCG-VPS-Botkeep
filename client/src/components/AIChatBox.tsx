@@ -3,8 +3,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { Check, Copy, Loader2, Send, User, Sparkles } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
-import { Streamdown } from "streamdown";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
+
+const AssistantMarkdown = lazy(() => import("./AssistantMarkdown"));
 
 /**
  * Message type matching server-side LLM Message interface
@@ -251,7 +252,25 @@ export function AIChatBox({
                       )}
                     >
                       {message.role === "assistant" ? (
-                        <><button type="button" aria-label="Sao chép câu trả lời" onClick={() => copyAssistantMessage(message.content, index)} className="absolute right-2 top-2 z-10 flex size-7 items-center justify-center rounded-md border border-border/70 bg-background/80 text-muted-foreground backdrop-blur hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">{copiedMessageIndex === index ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}</button><div className="prose prose-sm prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg dark:prose-invert max-w-none break-words pr-7 [&_img]:bg-white [&_img]:rounded-lg [&_img]:p-1 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto sm:prose-h1:text-3xl"><Streamdown>{message.content}</Streamdown></div></>
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Sao chép câu trả lời"
+                            onClick={() => copyAssistantMessage(message.content, index)}
+                            className="absolute right-2 top-2 z-10 flex size-7 items-center justify-center rounded-md border border-border/70 bg-background/80 text-muted-foreground backdrop-blur hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+                          >
+                            {copiedMessageIndex === index ? (
+                              <Check className="size-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="size-3.5" />
+                            )}
+                          </button>
+                          <div className="prose prose-sm prose-h1:text-2xl prose-h2:text-xl prose-h3:text-lg dark:prose-invert max-w-none break-words pr-7 [&_img]:bg-white [&_img]:rounded-lg [&_img]:p-1 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto sm:prose-h1:text-3xl">
+                            <Suspense fallback={<p className="whitespace-pre-wrap">{message.content}</p>}>
+                              <AssistantMarkdown content={message.content} />
+                            </Suspense>
+                          </div>
+                        </>
                       ) : (
                         <p className="whitespace-pre-wrap text-sm">
                           {message.content}

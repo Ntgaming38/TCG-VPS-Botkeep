@@ -656,7 +656,7 @@ export async function updateSnkrdunkUrl(id: number, userId: number, snkrdunkUrl:
   // Tự động tẩy nền đen khi nhập link: thất bại thì giữ URL gốc, không chặn lưu link.
   let whitenedImage: string | null = null;
   if (sourceImage && shouldReplaceImage) {
-    whitenedImage = await tryWhitenAndStore(sourceImage, `products/${id}`, 0.15);
+    whitenedImage = await tryWhitenAndStore(sourceImage, { kind: "products", userId, id }, 0.15);
   }
   const nextUrlImage = whitenedImage ?? (sourceImage && shouldReplaceImage ? sourceImage : product.image);
   await db.update(products)
@@ -697,7 +697,7 @@ export async function refreshProductImageFromSnkrdunk(id: number, userId: number
   );
   const nextImage = keepsCurrentStorageImage
     ? product.image
-    : ((await tryWhitenAndStore(metadata.imageUrl, `products/${id}`, 0.15)) ?? metadata.imageUrl);
+    : ((await tryWhitenAndStore(metadata.imageUrl, { kind: "products", userId, id }, 0.15)) ?? metadata.imageUrl);
   await db.update(products)
     .set({ image: nextImage })
     .where(and(eq(products.id, id), eq(products.userId, userId)));
@@ -727,7 +727,7 @@ export async function whitenProductImage(id: number, userId: number) {
   if (!product || product.userId !== userId) throw new Error("Sản phẩm không tồn tại");
   let imageUrl: string;
   try {
-    ({ url: imageUrl } = await whitenAndStoreImage(product.image, `products/${id}`));
+    ({ url: imageUrl } = await whitenAndStoreImage(product.image, { kind: "products", userId, id }));
   } catch (e: any) {
     console.error("[whitenProductImage] failed", e?.cause ?? e);
     throw new Error(e?.message || "Tẩy nền ảnh thất bại.");
@@ -771,7 +771,7 @@ export async function syncSnkrdunkPriceForProduct(id: number, userId: number) {
       if (sourceImage && imageFileMissing) {
         // Heal a local image whose file was lost: store a fresh whitened copy
         // (falling back to the source URL) instead of another dead path.
-        sourceImage = (await tryWhitenAndStore(sourceImage, `products/${id}`, 0.15)) ?? sourceImage;
+        sourceImage = (await tryWhitenAndStore(sourceImage, { kind: "products", userId, id }, 0.15)) ?? sourceImage;
       }
     }
     const priceDecision = resolveMarketplacePriceUpdate(product.marketPrice, result.price);

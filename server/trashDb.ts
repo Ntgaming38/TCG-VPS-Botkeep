@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { activityLogs, chyusenEntries, chyusenNotifications, trashAutoCleanupSettings, trashItems } from "../drizzle/schema";
 import { getDb } from "./db";
 
@@ -92,17 +92,30 @@ async function permanentlyRemoveTrashItems(userId: number, items: Awaited<Return
   if (!db) throw new Error("Database not available");
   if (!items.length) return { purgedCount: 0 };
 
-  const chyusenIds = items.filter((item) => item.entityType === "chyusen").map((item) => item.entityId);
-  const notificationIds = items.filter((item) => item.entityType === "notification").map((item) => item.entityId);
-  if (chyusenIds.length) {
-    await db.delete(chyusenNotifications).where(and(eq(chyusenNotifications.userId, userId), inArray(chyusenNotifications.entryId, chyusenIds)));
-    await db.delete(chyusenEntries).where(and(eq(chyusenEntries.userId, userId), inArray(chyusenEntries.id, chyusenIds)));
-  }
-  if (notificationIds.length) await db.delete(chyusenNotifications).where(and(eq(chyusenNotifications.userId, userId), inArray(chyusenNotifications.id, notificationIds)));
-  await db.delete(trashItems).where(and(eq(trashItems.userId, userId), isNull(trashItems.restoredAt), inArray(trashItems.id, items.map((item) => item.id))));
-  const types = Array.from(new Set(items.map((item) => item.entityType))).join(", ");
-  await db.insert(activityLogs).values({ userId, action: "trash_purged", description: `Xóa vĩnh viễn ${items.length} mục trong Thùng rác${types ? ` (${types})` : ""}.`, entityType: "trash" });
-  return { purgedCount: items.length };
+  return db.transaction(async (tx) => {
+    const pending = and(eq(trashItems.userId, userId), isNull(trashItems.restoredAt), inArray(trashItems.id, items.map((item) => item.id)));
+    const currentItems = await tx.select({ entityType: trashItems.entityType, entityId: trashItems.entityId })
+      .from(trashItems).where(pending).for("update");
+    if (!currentItems.length) return { purgedCount: 0 };
+
+    const chyusenIds = currentItems.filter((item) => item.entityType === "chyusen" && item.entityId > 0).map((item) => item.entityId);
+    const notificationIds = currentItems.filter((item) => item.entityType === "notification" && item.entityId > 0).map((item) => item.entityId);
+    if (chyusenIds.length) {
+      const predicate = and(eq(chyusenEntries.userId, userId), isNotNull(chyusenEntries.deletedAt), inArray(chyusenEntries.id, chyusenIds));
+      const deletedEntries = await tx.select({ id: chyusenEntries.id }).from(chyusenEntries).where(predicate).for("update");
+      if (deletedEntries.length) {
+        await tx.delete(chyusenNotifications).where(and(eq(chyusenNotifications.userId, userId), isNotNull(chyusenNotifications.deletedAt), inArray(chyusenNotifications.entryId, deletedEntries.map((entry) => entry.id))));
+        await tx.delete(chyusenEntries).where(predicate);
+      }
+    }
+    if (notificationIds.length) {
+      await tx.delete(chyusenNotifications).where(and(eq(chyusenNotifications.userId, userId), isNotNull(chyusenNotifications.deletedAt), inArray(chyusenNotifications.id, notificationIds)));
+    }
+    await tx.delete(trashItems).where(pending);
+    const types = Array.from(new Set(currentItems.map((item) => item.entityType))).join(", ");
+    await tx.insert(activityLogs).values({ userId, action: "trash_purged", description: `Xóa vĩnh viễn ${currentItems.length} mục trong Thùng rác${types ? ` (${types})` : ""}.`, entityType: "trash" });
+    return { purgedCount: currentItems.length };
+  });
 }
 
 export async function emptyTrashItemsBefore(userId: number, cutoff: Date) {

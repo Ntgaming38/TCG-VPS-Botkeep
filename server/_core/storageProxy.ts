@@ -1,11 +1,24 @@
-import type { Express } from "express";
+import express, { type Express } from "express";
+import path from "node:path";
+import { isPublicStorageKey } from "../storage";
 import { ENV } from "./env";
+
+export function registerPublicUploads(app: Express) {
+  app.use("/uploads", (req, res, next) => {
+    try {
+      if (isPublicStorageKey(decodeURIComponent(req.path).slice(1))) return next();
+    } catch {
+      // Invalid percent encoding is handled like any other invalid storage key.
+    }
+    res.sendStatus(404);
+  }, express.static(path.resolve(ENV.storageDir)));
+}
 
 export function registerStorageProxy(app: Express) {
   app.get("/manus-storage/*", async (req, res) => {
     const key = (req.params as Record<string, string>)[0];
-    if (!key) {
-      res.status(400).send("Missing storage key");
+    if (!key || !isPublicStorageKey(key)) {
+      res.sendStatus(404);
       return;
     }
 

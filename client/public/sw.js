@@ -7,10 +7,9 @@
       worker can never serve stale business data as if it were live.
    Bump APP_SHELL_CACHE when the caching strategy changes to drop old caches. */
 
-const APP_SHELL_CACHE = "tcg-app-shell-v10";
+const APP_SHELL_CACHE = "tcg-app-shell-v11";
+const APP_SHELL_PATH = "/index.html";
 const APP_SHELL_FILES = [
-  "/",
-  "/index.html",
   "/manifest.webmanifest",
   "/icon-192.png",
   "/icon-512.png",
@@ -18,12 +17,22 @@ const APP_SHELL_FILES = [
   "/favicon-32.png",
 ];
 
+async function fetchAppShell() {
+  const response = await fetch(APP_SHELL_PATH, { cache: "no-cache", redirect: "error" });
+  if (!response.ok || !/^text\/html(?:\s*;|$)/i.test(response.headers.get("content-type") || "")) return null;
+  if (!(await response.clone().text()).includes('id="root"')) return null;
+  return response;
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(APP_SHELL_CACHE);
       // Settle individually: one missing file must not fail the whole install.
-      await Promise.allSettled(APP_SHELL_FILES.map((file) => cache.add(file)));
+      await Promise.allSettled([
+        ...APP_SHELL_FILES.map((file) => cache.add(file)),
+        fetchAppShell().then((shell) => shell && cache.put(APP_SHELL_PATH, shell)),
+      ]);
       await self.skipWaiting();
     })()
   );
@@ -44,7 +53,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return; // Network only — never cached.
+  const pathname = url.pathname.toLowerCase();
+  if (pathname === "/api" || pathname.startsWith("/api/")) return;
 
   // Page navigations: stale-while-revalidate. Serve the cached shell
   // immediately so opening the installed app never waits on the network
@@ -55,16 +65,20 @@ self.addEventListener("fetch", (event) => {
   // successful responses are cached — an error page from the host must
   // never become the stored shell.
   if (request.mode === "navigate") {
+    // Asset and download navigations should go directly to the origin.
+    if (/^\/(?:uploads|manus-storage|assets)(?:\/|$)/i.test(pathname) ||
+        (pathname !== APP_SHELL_PATH && /\.[^/]+$/.test(pathname))) return;
+
     const cachePromise = caches.open(APP_SHELL_CACHE);
     const refresh = (async () => {
       try {
-        const fresh = await fetch(request);
-        if (fresh.ok) {
+        const fresh = await fetchAppShell();
+        if (fresh) {
           const cache = await cachePromise;
-          const cachedShell = await cache.match("/index.html");
+          const cachedShell = await cache.match(APP_SHELL_PATH);
           const freshText = await fresh.clone().text();
           const cachedText = cachedShell ? await cachedShell.text() : "";
-          await cache.put("/index.html", fresh.clone());
+          await cache.put(APP_SHELL_PATH, fresh.clone());
           if (cachedShell && freshText !== cachedText) {
             // A new deploy landed: the cached /assets belong to the old
             // build, whose files the server no longer has. Drop them so the
@@ -87,7 +101,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         const cache = await cachePromise;
-        const cached = await cache.match("/index.html");
+        const cached = await cache.match(APP_SHELL_PATH);
         if (cached) return cached;
         const fresh = await refresh;
         return fresh || Response.error();

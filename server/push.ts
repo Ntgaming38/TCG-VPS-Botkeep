@@ -1,3 +1,4 @@
+import { isSupportedPushEndpoint } from "./pushEndpoint";
 import { ENV } from "./_core/env";
 import { createVapidAuthorizationHeader, encryptPushPayload } from "./pushCrypto";
 import { deletePushSubscriptionById, getOrCreateVapidKeys, listPushSubscriptions } from "./pushDb";
@@ -21,7 +22,9 @@ type FetchLike = (input: string, init: {
   method: string;
   headers: Record<string, string>;
   body: Buffer;
-}) => Promise<{ ok: boolean; status: number }>;
+  redirect: "error";
+  signal: AbortSignal;
+}) => Promise<{ ok: boolean; status: number; body?: ReadableStream | null }>;
 
 /**
  * Delivers one notification to every device the user subscribed. Delivery is
@@ -41,12 +44,17 @@ export async function sendPushToUser(userId: number, payload: PushPayload, fetch
       url: payload.url ?? "/",
       tag: payload.tag,
     }), "utf8");
+    const signal = AbortSignal.timeout(10_000);
     for (const subscription of subscriptions) {
+      if (signal.aborted) break;
+      if (!isSupportedPushEndpoint(subscription.endpoint)) continue;
       summary.attempted += 1;
       try {
         const encrypted = encryptPushPayload(bodyJson, { p256dh: subscription.p256dh, auth: subscription.auth });
         const response = await fetchImpl(subscription.endpoint, {
           method: "POST",
+          redirect: "error",
+          signal,
           headers: {
             Authorization: createVapidAuthorizationHeader(subscription.endpoint, ENV.vapidSubject, keys),
             "Content-Encoding": "aes128gcm",
@@ -56,6 +64,7 @@ export async function sendPushToUser(userId: number, payload: PushPayload, fetch
           },
           body: encrypted,
         });
+        await response.body?.cancel().catch(() => undefined);
         if (response.ok) {
           summary.sent += 1;
         } else if (response.status === 404 || response.status === 410) {

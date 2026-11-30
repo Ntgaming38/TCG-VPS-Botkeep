@@ -8,7 +8,7 @@ const shopUi = readFileSync(join(process.cwd(), "client/src/pages/SnkrShop.tsx")
 describe("Lưu ảnh cố định Shop SNKR", () => {
   it("lưu ảnh SNKRDUNK hợp lệ vào storage thay vì giữ URL CDN tạm thời", () => {
     expect(source).toContain("async function persistSnkrShopProductImage");
-    expect(source).toContain("hostname !== \"snkrdunk.com\"");
+    expect(source).toContain("await fetchSnkrRasterImage(imageUrl)");
     expect(source).toContain("storagePut(`snkr-shop/${userId}/product-${itemId}.${extension}`");
     expect(source).toContain("imageUrl: null");
   });

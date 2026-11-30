@@ -21,6 +21,7 @@ import SalesReceipt from "@/components/SalesReceipt";
 import OfflineSaleDrafts from "@/components/OfflineSaleDrafts";
 import { useOfflineInStock, useOnlineStatus } from "@/lib/useOfflineData";
 import { addOfflineSaleDraft } from "@/lib/offlineSaleDrafts";
+import { useAccountId } from "@/lib/accountContext";
 
 const PLATFORMS = [
   { value: "user", label: "Người Dùng" },
@@ -57,6 +58,7 @@ export default function Sales() {
   const [editingSaleLocation, setEditingSaleLocation] = useState<{ id: number; name: string } | null>(null);
   const [deleteSaleLocationId, setDeleteSaleLocationId] = useState<number | null>(null);
 
+  const accountId = useAccountId();
   const utils = trpc.useUtils();
   const { data: sales, refetch } = trpc.sales.list.useQuery({ search: search || undefined });
   const { data: inventoryProducts } = useOfflineInStock();
@@ -92,7 +94,11 @@ export default function Sales() {
   const submitNewSale = () => {
     if (!online) {
       const product = (inventoryProducts ?? []).find((p: any) => p.id === newSale.productId);
-      addOfflineSaleDraft({ ...newSale }, product?.name ?? `Sản phẩm #${newSale.productId}`);
+      const draft = addOfflineSaleDraft(accountId, { ...newSale }, product?.name ?? `Sản phẩm #${newSale.productId}`);
+      if (!draft) {
+        toast.error("Không thể lưu bản nháp trên thiết bị này.");
+        return;
+      }
       toast.success("Đang offline — đã lưu giao dịch vào Bản nháp bán offline. Đồng bộ khi có mạng lại ở đầu trang Bán Hàng.");
       setShowAddDialog(false);
       setNewSale({ productId: 0, quantity: 1, salePrice: 0, platform: "user", saleLocation: null, fee: 0, shippingFee: 0, otherCost: 0, note: "", isDamaged: false });

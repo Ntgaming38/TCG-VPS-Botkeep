@@ -27,6 +27,25 @@ function normalizeKey(relKey: string): string {
   return relKey.replace(/^\/+/, "");
 }
 
+const backupDirectories = new Set(["data-backups", ".private-backups"]);
+
+function isSafeStorageKey(key: string): boolean {
+  return key.split("/").every((segment) =>
+    /^[a-z0-9._-]+$/i.test(segment) && !segment.endsWith(".")
+  );
+}
+
+export function isPublicStorageKey(key: string): boolean {
+  return isSafeStorageKey(key) && !backupDirectories.has(key.split("/")[0].toLowerCase());
+}
+
+export function isOwnedBackupStorageKey(key: string, userId: number): boolean {
+  if (!isSafeStorageKey(key)) return false;
+  const [directory, owner, fileName, ...rest] = key.split("/");
+  return backupDirectories.has(directory) && owner === String(userId) &&
+    Boolean(fileName?.endsWith(".json")) && rest.length === 0;
+}
+
 function appendHashSuffix(relKey: string): string {
   const hash = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
   const lastDot = relKey.lastIndexOf(".");
@@ -45,9 +64,10 @@ export async function storagePut(
     fs.mkdirSync(dir, { recursive: true });
     const safeKey = key.replace(/[^a-zA-Z0-9._/-]/g, "_");
     const fullPath = path.join(dir, safeKey);
-    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    const privateBackup = backupDirectories.has(safeKey.split("/")[0]);
+    fs.mkdirSync(path.dirname(fullPath), privateBackup ? { recursive: true, mode: 0o700 } : { recursive: true });
     const buf = typeof data === "string" ? Buffer.from(data) : Buffer.from(data as Uint8Array);
-    fs.writeFileSync(fullPath, buf);
+    fs.writeFileSync(fullPath, buf, privateBackup ? { mode: 0o600, flag: "wx" } : undefined);
     return { key: safeKey, url: `/uploads/${safeKey}` };
   }
   const { forgeUrl, forgeKey } = getForgeConfig();
@@ -126,6 +146,8 @@ export async function storageGetSignedUrl(relKey: string): Promise<string> {
 
   const resp = await fetch(getUrl, {
     headers: { Authorization: `Bearer ${forgeKey}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!resp.ok) {

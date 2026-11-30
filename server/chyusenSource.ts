@@ -1,5 +1,6 @@
 import { invokeLLM } from "./_core/llm";
 import { extractAssistantText } from "./aiResponse";
+import { fetchAllowedResource, readBoundedResponse } from "./outboundFetch";
 import {
   CHYUSEN_TIMEZONE,
   detectPrice,
@@ -54,6 +55,7 @@ export type FetchedChyusenSource = {
 };
 
 const MAX_SOURCE_LENGTH = 24_000;
+const MAX_SOURCE_BYTES = MAX_SOURCE_LENGTH * 4;
 
 export function extractExternalProductIdFromUrl(rawUrl: string): string | undefined {
   try {
@@ -83,16 +85,23 @@ export async function fetchPublicChyusenSource(rawUrl: string): Promise<FetchedC
     const fetchUrl = isXPost
       ? `https://publish.twitter.com/oembed?omit_script=1&url=${encodeURIComponent(sourceUrl)}`
       : sourceUrl;
-    const response = await fetch(fetchUrl, {
+    const isAllowed = (destination: URL) => isXPost
+      ? destination.protocol === "https:" && destination.hostname === "publish.twitter.com" && destination.pathname === "/oembed"
+      : (destination.protocol === "https:" || url.protocol === "http:") &&
+        destination.hostname !== "x.com" && destination.hostname !== "www.x.com" &&
+        validatePublicChyusenUrl(destination.href).valid;
+    const response = await fetchAllowedResource(fetchUrl, isAllowed, {
       headers: {
         "accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8",
         "user-agent": "TCG-Manager-Chyusen-Monitor/1.0 (public source preview)",
       },
       signal: controller.signal,
-      redirect: "follow",
     });
-    if (!response.ok) throw new Error(`Không thể truy cập website (HTTP ${response.status}).`);
-    const raw = await response.text();
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new Error(`Không thể truy cập website (HTTP ${response.status}).`);
+    }
+    const raw = (await readBoundedResponse(response, MAX_SOURCE_BYTES, "truncate")).toString("utf8");
     const html = raw.slice(0, MAX_SOURCE_LENGTH);
     const text = stripHtml(html).slice(0, MAX_SOURCE_LENGTH);
     if (!text) throw new Error("Website không cho phép hệ thống tự động đọc nội dung công khai.");

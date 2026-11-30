@@ -1,7 +1,9 @@
+import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { pushConfig, pushSubscriptions } from "../drizzle/schema";
 import { getDb } from "./db";
 import { generateVapidKeys, type VapidKeys } from "./pushCrypto";
+import { isSupportedPushEndpoint } from "./pushEndpoint";
 
 /**
  * Persistence for Web Push: the server-wide VAPID keypair (created lazily on
@@ -27,6 +29,9 @@ export async function getOrCreateVapidKeys(): Promise<VapidKeys> {
 }
 
 export async function upsertPushSubscription(userId: number, endpoint: string, p256dh: string, auth: string, userAgent?: string) {
+  if (!isSupportedPushEndpoint(endpoint)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Dịch vụ thông báo của trình duyệt này chưa được hỗ trợ." });
+  }
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.insert(pushSubscriptions)

@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { autoBackupSettings, backupArchives, backupRestoreHistory } from "../drizzle/schema";
 import { getDb } from "./db";
 import { createFullUserBackup } from "./backupData";
@@ -49,7 +49,26 @@ export async function setAutoBackupTask(userId: number, taskUid: string) {
 export async function listBackupArchives(userId: number, limit = 10) {
   const database = await getDb();
   if (!database) return [];
-  return database.select().from(backupArchives).where(eq(backupArchives.userId, userId)).orderBy(desc(backupArchives.createdAt)).limit(limit);
+  const archives = await database.select({
+    id: backupArchives.id,
+    fileName: backupArchives.fileName,
+    fileSize: backupArchives.fileSize,
+    source: backupArchives.source,
+    createdAt: backupArchives.createdAt,
+  }).from(backupArchives).where(eq(backupArchives.userId, userId)).orderBy(desc(backupArchives.createdAt)).limit(limit);
+  return archives.map((archive) => ({ ...archive, fileUrl: getBackupDownloadUrl(archive.id) }));
+}
+
+function getBackupDownloadUrl(archiveId: number) {
+  return `/api/backups/${archiveId}/download`;
+}
+
+export async function getOwnedBackupArchive(userId: number, archiveId: number) {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
+  const [archive] = await database.select().from(backupArchives)
+    .where(and(eq(backupArchives.userId, userId), eq(backupArchives.id, archiveId))).limit(1);
+  return archive;
 }
 
 export async function listBackupRestoreHistory(userId: number, limit = 10) {
@@ -59,14 +78,15 @@ export async function listBackupRestoreHistory(userId: number, limit = 10) {
 }
 
 async function saveSnapshot(userId: number, source: "scheduled" | "manual" = "scheduled") {
+  const database = await getDb();
+  if (!database) throw new Error("Database not available");
   const payload = await createFullUserBackup(userId);
   const content = JSON.stringify(payload, null, 2);
   const fileName = getFileName();
-  const stored = await storagePut(`data-backups/${userId}/${fileName}`, content, "application/json");
-  const database = await getDb();
-  if (!database) throw new Error("Database not available");
-  await database.insert(backupArchives).values({ userId, fileName, storageKey: stored.key, fileUrl: stored.url, fileSize: Buffer.byteLength(content, "utf8"), source });
-  return { fileName, fileUrl: stored.url, fileSize: Buffer.byteLength(content, "utf8") };
+  const fileSize = Buffer.byteLength(content, "utf8");
+  const stored = await storagePut(`.private-backups/${userId}/${fileName}`, content, "application/json");
+  const [inserted] = await database.insert(backupArchives).values({ userId, fileName, storageKey: stored.key, fileUrl: stored.url, fileSize, source });
+  return { fileName, fileUrl: getBackupDownloadUrl(inserted.insertId), fileSize };
 }
 
 async function runBackupForUser(settings: { id: number; userId: number }, database: NonNullable<Awaited<ReturnType<typeof getDb>>>) {

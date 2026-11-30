@@ -3,11 +3,13 @@
 // nằm trong ruột ảnh (viền Card đen, chi tiết sản phẩm tối màu).
 // Dùng cho ảnh SNKRDUNK nền đen, chạy theo từng ảnh do người dùng bấm.
 
-import fs from "node:fs";
+import * as fs from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { ENV } from "./_core/env";
+import { fetchAllowedResource, readBoundedResponse } from "./outboundFetch";
 import { storagePut } from "./storage";
+import { validateProductImageUpload } from "./uploadImage";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MAX_SIDE = 1600;
@@ -41,38 +43,110 @@ function sampleBackgroundColor(data: Buffer, w: number, h: number): { r: number;
   return { r: median(rs), g: median(gs), b: median(bs) };
 }
 
-/** Tải ảnh từ URL local /uploads, https remote hoặc data URL thành Buffer. */
-export async function loadImageBuffer(src: string | null | undefined): Promise<Buffer> {
+type ImageOwner = { kind: "products" | "snkr-shop"; userId: number; id: number };
+
+const SNKRDUNK_IMAGE_HOSTS = new Set(["snkrdunk.com", "www.snkrdunk.com", "cdn.snkrdunk.com"]);
+const RASTER_EXTENSIONS = new Map([
+  ["image/png", "png"],
+  ["image/jpeg", "jpg"],
+  ["image/gif", "gif"],
+  ["image/webp", "webp"],
+  ["image/avif", "avif"],
+]);
+
+function validateRaster(buffer: Buffer, contentType: string): string {
+  const extension = RASTER_EXTENSIONS.get(contentType);
+  if (!extension) throw new Error("Nguồn không trả về tệp hình ảnh hợp lệ.");
+
+  if (extension === "avif") {
+    const brand = buffer.toString("ascii", 8, 12);
+    if (buffer.length < 16 || buffer.toString("ascii", 4, 8) !== "ftyp" || (brand !== "avif" && brand !== "avis")) {
+      throw new Error("Nguồn không trả về tệp hình ảnh hợp lệ.");
+    }
+  } else {
+    validateProductImageUpload({ filename: "image." + extension, contentType, buffer });
+  }
+  return extension;
+}
+
+/** Load a raster image directly from a known SNKRDUNK image host. */
+export async function fetchSnkrRasterImage(src: string) {
+  const response = await fetchAllowedResource(src,
+    (url) => url.protocol === "https:" && SNKRDUNK_IMAGE_HOSTS.has(url.hostname),
+    {
+      headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif", "User-Agent": "Mozilla/5.0 (compatible; TCGManager/1.0)" },
+      signal: AbortSignal.timeout(12_000),
+    },
+  );
+  const contentType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() || "";
+  if (!response.ok || !RASTER_EXTENSIONS.has(contentType)) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new Error(response.ok ? "Nguồn không trả về tệp hình ảnh hợp lệ." : "Không tải được ảnh nguồn (HTTP " + response.status + ").");
+  }
+  const buffer = await readBoundedResponse(response, MAX_IMAGE_BYTES);
+  const extension = validateRaster(buffer, contentType);
+  return { buffer, contentType, extension };
+}
+
+async function loadOwnedUpload(src: string, owner: ImageOwner): Promise<Buffer> {
+  const storageKey = src.slice("/uploads/".length);
+  const [category, ownerPath, fileName, ...extra] = storageKey.split("/");
+  const ownedKey = category === owner.kind && ownerPath === String(owner.userId) && extra.length === 0
+    && /^[a-z0-9_-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(fileName ?? "");
+  // Legacy whitened images are keyed by the product/item ID; callers have
+  // already verified ownership of that exact product/item before using it.
+  const legacyKey = category === owner.kind && !fileName && extra.length === 0
+    && new RegExp("^" + owner.id + "-white_[a-f0-9]{8}\\.png$").test(ownerPath ?? "");
+  if (!ownedKey && !legacyKey) throw new Error("Ảnh tải lên không thuộc thư mục của sản phẩm hoặc tài khoản.");
+
+  const root = await fs.realpath(path.resolve(ENV.storageDir));
+  const expected = path.join(root, storageKey);
+  const resolved = await fs.realpath(expected);
+  if (path.relative(expected, resolved)) throw new Error("Đường dẫn ảnh tải lên không hợp lệ.");
+
+  const file = await fs.open(resolved, "r");
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || stat.size > MAX_IMAGE_BYTES) throw new Error("Ảnh vượt quá giới hạn 8 MB hoặc không phải tệp.");
+
+    const buffer = Buffer.allocUnsafe(stat.size + 1);
+    let size = 0;
+    while (size < buffer.length) {
+      const { bytesRead } = await file.read(buffer, size, buffer.length - size, size);
+      if (bytesRead === 0) break;
+      size += bytesRead;
+    }
+    if (size !== stat.size) throw new Error("Tệp ảnh đã thay đổi trong khi đọc.");
+    return buffer.subarray(0, size);
+  } finally {
+    await file.close();
+  }
+}
+
+/** Load an owned upload, embedded raster, or SNKRDUNK image. */
+async function loadImageBuffer(src: string | null | undefined, owner: ImageOwner): Promise<Buffer> {
   if (!src) throw new Error("Sản phẩm chưa có ảnh để tẩy nền.");
   if (src.startsWith("data:image/")) {
-    const base64 = src.split(",", 2)[1];
-    if (!base64) throw new Error("Data URL ảnh không hợp lệ.");
-    const buf = Buffer.from(base64, "base64");
-    if (buf.length > MAX_IMAGE_BYTES) throw new Error("Ảnh quá lớn (tối đa 8MB).");
-    return buf;
+    const separator = src.indexOf(",");
+    const type = /^data:(image\/[a-z]+);base64$/i.exec(src.slice(0, Math.max(0, separator)))?.[1].toLowerCase();
+    if (!type) throw new Error("Data URL ảnh không hợp lệ.");
+    if (src.length - separator - 1 > 4 * Math.ceil(MAX_IMAGE_BYTES / 3)) {
+      throw new Error("Ảnh quá lớn (tối đa 8 MB).");
+    }
+    const buffer = Buffer.from(src.slice(separator + 1), "base64");
+    if (buffer.length > MAX_IMAGE_BYTES) throw new Error("Ảnh quá lớn (tối đa 8 MB).");
+    validateRaster(buffer, type);
+    return buffer;
   }
-  if (src.startsWith("/uploads/")) {
-    const fullPath = path.join(path.resolve(ENV.storageDir), src.replace(/^\/uploads\//, ""));
-    if (!fs.existsSync(fullPath)) throw new Error("Không tìm thấy file ảnh local.");
-    const buf = fs.readFileSync(fullPath);
-    if (buf.length > MAX_IMAGE_BYTES) throw new Error("Ảnh quá lớn (tối đa 8MB).");
-    return buf;
-  }
+  if (src.startsWith("/uploads/")) return loadOwnedUpload(src, owner);
   if (src.startsWith("/manus-storage/")) {
     throw new Error("Ảnh Manus cũ chưa tải về local. Bấm 'Làm mới ảnh từ SNKR' hoặc Upload lại trước.");
   }
   if (src.startsWith("https://")) {
-    const response = await fetch(src, {
-      headers: { Accept: "image/*,*/*;q=0.8", "User-Agent": "Mozilla/5.0 (compatible; TCGManager/1.0)" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) throw new Error(`Không tải được ảnh nguồn (${response.status}).`);
-    const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("image/")) throw new Error("URL nguồn không phải file ảnh.");
-    const arrayBuffer = await response.arrayBuffer();
-    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) throw new Error("Ảnh quá lớn (tối đa 8MB).");
-    return Buffer.from(arrayBuffer);
+    if (!SNKRDUNK_IMAGE_HOSTS.has(new URL(src).hostname)) {
+      throw new Error("Hãy tải ảnh lên trước khi tẩy nền ảnh từ website khác.");
+    }
+    return (await fetchSnkrRasterImage(src)).buffer;
   }
   throw new Error("URL ảnh không hỗ trợ tẩy nền.");
 }
@@ -83,8 +157,11 @@ function luminance(r: number, g: number, b: number): number {
 
 /** Đổ nền đen nối viền thành trắng, trả về PNG nền trắng. */
 export async function whitenImageBackground(input: Buffer, minFillFraction = 0.005): Promise<Buffer> {
-  let pipeline = sharp(input).rotate();
+  let pipeline = sharp(input, { limitInputPixels: 24_000_000 }).rotate();
   const meta = await pipeline.metadata();
+  if (!meta.format || !["png", "jpeg", "gif", "webp", "heif"].includes(meta.format)) {
+    throw new Error("Định dạng ảnh không hỗ trợ tẩy nền.");
+  }
   if ((meta.width ?? 0) > MAX_SIDE || (meta.height ?? 0) > MAX_SIDE) {
     pipeline = pipeline.resize(MAX_SIDE, MAX_SIDE, { fit: "inside", withoutEnlargement: true });
   }
@@ -302,10 +379,10 @@ export async function whitenImageBackground(input: Buffer, minFillFraction = 0.0
 }
 
 /** Tẩy nền rồi lưu vào storage, trả về URL lưu trữ. */
-export async function whitenAndStoreImage(src: string | null | undefined, keyBase: string): Promise<{ url: string; key: string }> {
-  const buffer = await loadImageBuffer(src);
+export async function whitenAndStoreImage(src: string | null | undefined, owner: ImageOwner): Promise<{ url: string; key: string }> {
+  const buffer = await loadImageBuffer(src, owner);
   const whitened = await whitenImageBackground(buffer);
-  return storagePut(`${keyBase}-white.png`, whitened, "image/png");
+  return storagePut(`${owner.kind}/${owner.userId}/${owner.id}-white.png`, whitened, "image/png");
 }
 
 /** Bản tự động: không bao giờ ném lỗi, trả null khi không tẩy được (giữ ảnh gốc). */
@@ -319,11 +396,11 @@ export async function tryWhitenBuffer(buffer: Buffer, minFillFraction = 0.15): P
 }
 
 /** Bản tự động: tải + tẩy + lưu, trả URL mới hoặc null để giữ ảnh gốc. */
-export async function tryWhitenAndStore(src: string | null | undefined, keyBase: string, minFillFraction = 0.15): Promise<string | null> {
+export async function tryWhitenAndStore(src: string | null | undefined, owner: ImageOwner, minFillFraction = 0.15): Promise<string | null> {
   try {
-    const buffer = await loadImageBuffer(src);
+    const buffer = await loadImageBuffer(src, owner);
     const whitened = await whitenImageBackground(buffer, minFillFraction);
-    const stored = await storagePut(`${keyBase}-white.png`, whitened, "image/png");
+    const stored = await storagePut(`${owner.kind}/${owner.userId}/${owner.id}-white.png`, whitened, "image/png");
     return stored.url;
   } catch (error) {
     console.warn("[imageWhiten] auto-whiten skipped:", error instanceof Error ? error.message : String(error));

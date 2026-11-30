@@ -1,7 +1,8 @@
 import { startLogin } from "@/const";
 import { trpc } from "@/lib/trpc";
+import { announceBrowserSessionReset, clearBrowserAccountCache, recordBrowserAccount } from "@/lib/browserAccountData";
 import { TRPCClientError } from "@trpc/client";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "wouter";
 
 type UseAuthOptions = {
@@ -20,8 +21,12 @@ export function useAuth(options?: UseAuthOptions) {
 
   const meQuery = trpc.auth.me.useQuery(undefined, {
     retry: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
   });
+
+  const accountId = meQuery.data?.id;
+  const initialAccount = useRef<number | undefined>(undefined);
+  const accountChanged = initialAccount.current !== undefined && accountId !== undefined && initialAccount.current !== accountId;
 
   const logoutMutation = trpc.auth.logout.useMutation({
     onSuccess: () => {
@@ -47,26 +52,36 @@ export function useAuth(options?: UseAuthOptions) {
       try {
         sessionStorage.removeItem("manus-cookie");
       } catch {}
+      if (accountId !== undefined) clearBrowserAccountCache(accountId);
+      announceBrowserSessionReset();
+      await utils.auth.me.cancel();
       utils.auth.me.setData(undefined, null);
-      await utils.auth.me.invalidate();
       // Sau khi đăng xuất, quay về màn hình đầu tiên (Welcome)
       setLocation("/");
       window.location.href = "/";
     }
-  }, [logoutMutation, utils, setLocation]);
+  }, [accountId, logoutMutation, utils, setLocation]);
+
+  useEffect(() => {
+    if (accountId === undefined || meQuery.error || logoutMutation.isPending) return;
+    if (accountChanged) {
+      // Discard the in-memory query cache from the previous session.
+      window.location.reload();
+      return;
+    }
+    initialAccount.current = accountId;
+    recordBrowserAccount(accountId);
+  }, [accountChanged, accountId, logoutMutation.isPending, meQuery.error]);
 
   const state = useMemo(() => {
-    localStorage.setItem(
-      "manus-runtime-user-info",
-      JSON.stringify(meQuery.data)
-    );
     return {
       user: meQuery.data ?? null,
-      loading: meQuery.isLoading || logoutMutation.isPending,
+      loading: meQuery.isLoading || logoutMutation.isPending || accountChanged,
       error: meQuery.error ?? logoutMutation.error ?? null,
       isAuthenticated: Boolean(meQuery.data),
     };
   }, [
+    accountChanged,
     meQuery.data,
     meQuery.error,
     meQuery.isLoading,

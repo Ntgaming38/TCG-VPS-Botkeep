@@ -23,6 +23,7 @@ import { startLogin } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
 import MobileTabBar from "./MobileTabBar";
 import { SidebarAIAssistant } from "./SidebarAIAssistant";
+import { AccountContext } from "@/lib/accountContext";
 import {
   BarChart3, LogOut, PanelLeft, CreditCard, Box, Gift, Package, RefreshCw, UserRoundCog, Store,
   ChevronDown, ChevronLeft, ChevronRight,
@@ -132,13 +133,13 @@ export default function DashboardLayout({
   }
 
   return (
-    <SidebarProvider
-      style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
-    >
-      <DashboardLayoutContent setSidebarWidth={setSidebarWidth}>
-        {children}
-      </DashboardLayoutContent>
-    </SidebarProvider>
+    <AccountContext.Provider key={user.id} value={user.id}>
+      <SidebarProvider style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
+        <DashboardLayoutContent setSidebarWidth={setSidebarWidth}>
+          {children}
+        </DashboardLayoutContent>
+      </SidebarProvider>
+    </AccountContext.Provider>
   );
 }
 

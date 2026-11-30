@@ -8,6 +8,8 @@
  * Pure logic with an injectable storage so it can be unit-tested in Node.
  */
 
+import { browserStorage, type StorageAccess } from "./browserAccountData";
+
 export interface OfflineSaleDraftPayload {
   productId: number;
   quantity: number;
@@ -29,22 +31,14 @@ export interface OfflineSaleDraft {
   payload: OfflineSaleDraftPayload;
 }
 
-type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-const STORAGE_KEY = "tcg-offline-sale-drafts:v1";
-
-function defaultStorage(): StorageLike | null {
-  try {
-    return typeof window !== "undefined" ? window.localStorage : null;
-  } catch {
-    return null;
-  }
+function draftStorageKey(accountId: number): string {
+  return `tcg-offline-sale-drafts:v2:${accountId}`;
 }
 
-export function listOfflineSaleDrafts(storage: StorageLike | null = defaultStorage()): OfflineSaleDraft[] {
+export function listOfflineSaleDrafts(accountId: number, storage: StorageAccess | null = browserStorage("localStorage")): OfflineSaleDraft[] {
   if (!storage) return [];
   try {
-    const raw = storage.getItem(STORAGE_KEY);
+    const raw = storage.getItem(draftStorageKey(accountId));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as OfflineSaleDraft[];
     if (!Array.isArray(parsed)) return [];
@@ -54,31 +48,31 @@ export function listOfflineSaleDrafts(storage: StorageLike | null = defaultStora
   }
 }
 
-function persist(drafts: OfflineSaleDraft[], storage: StorageLike | null): void {
-  if (!storage) return;
+function persist(accountId: number, drafts: OfflineSaleDraft[], storage: StorageAccess | null): boolean {
+  if (!storage) return false;
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(drafts));
+    storage.setItem(draftStorageKey(accountId), JSON.stringify(drafts));
+    return true;
   } catch {
-    /* quota/storage unavailable: drafts are best-effort */
+    return false;
   }
 }
 
 export function addOfflineSaleDraft(
+  accountId: number,
   payload: OfflineSaleDraftPayload,
   productName: string,
-  storage: StorageLike | null = defaultStorage(),
+  storage: StorageAccess | null = browserStorage("localStorage"),
   now: number = Date.now(),
   id: string = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `draft-${now}-${Math.random().toString(36).slice(2, 10)}`,
-): OfflineSaleDraft {
+): OfflineSaleDraft | null {
   const draft: OfflineSaleDraft = { id, createdAt: now, productName, payload: { ...payload } };
-  persist([...listOfflineSaleDrafts(storage), draft], storage);
-  return draft;
+  return persist(accountId, [...listOfflineSaleDrafts(accountId, storage), draft], storage) ? draft : null;
 }
 
-export function removeOfflineSaleDraft(id: string, storage: StorageLike | null = defaultStorage()): OfflineSaleDraft[] {
-  const next = listOfflineSaleDrafts(storage).filter((draft) => draft.id !== id);
-  persist(next, storage);
-  return next;
+export function removeOfflineSaleDraft(accountId: number, id: string, storage: StorageAccess | null = browserStorage("localStorage")): void {
+  const next = listOfflineSaleDrafts(accountId, storage).filter((draft) => draft.id !== id);
+  persist(accountId, next, storage);
 }
 
 /** Gross amount of a draft (salePrice × quantity), before fees — display only. */

@@ -7,10 +7,19 @@ import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
 import { initializeRgbEffects } from "./lib/rgbEffects";
+import { ACTIVE_BROWSER_ACCOUNT_KEY, purgeLegacyBrowserAccountData } from "./lib/browserAccountData";
 import { fetchTrpcWithHtmlGuard } from "./lib/trpcFetch";
 import "./index.css";
 
 initializeRgbEffects();
+purgeLegacyBrowserAccountData();
+
+window.addEventListener("storage", (event) => {
+  // A login or logout in another tab can change this tab's session cookie.
+  if (event.key === ACTIVE_BROWSER_ACCOUNT_KEY && event.oldValue !== null && event.oldValue !== event.newValue) {
+    window.location.reload();
+  }
+});
 
 // Service worker: delivers Web Push notifications and caches the app shell
 // for offline use. Registration is best-effort — the app works without it.

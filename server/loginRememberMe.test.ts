@@ -2,23 +2,21 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const root = process.cwd();
-const login = readFileSync(join(root, "client/src/pages/Login.tsx"), "utf8");
+const read = (file: string) => readFileSync(join(process.cwd(), file), "utf8");
+const login = read("client/src/pages/Login.tsx");
 
 describe("Ghi nhớ đăng nhập 30 ngày (remember-me)", () => {
-  it("lưu email + mật khẩu vào localStorage và tự điền lại sau khi đăng xuất", () => {
-    expect(login).toContain('const REMEMBER_LOGIN_KEY = "tcg.remember_login"');
-    expect(login).toContain("30 * 24 * 60 * 60 * 1000");
-    expect(login).toContain("writeRememberedLogin(email.trim(), password)");
-    expect(login).toContain('useState(() => readRememberedLogin()?.email ?? "")');
-    expect(login).toContain('useState(() => readRememberedLogin()?.password ?? "")');
-    expect(login).toContain("useState(() => Boolean(readRememberedLogin()))");
+  it("chỉ gửi lựa chọn ghi nhớ cho máy chủ để tạo cookie phiên HttpOnly", () => {
+    expect(login).toContain('post("/api/auth/login", { email, password, rememberMe })');
+    expect(login).toContain('post("/api/auth/register", { name, email, password, rememberMe })');
+    expect(read("server/_core/localAuth.ts")).toContain("rememberMe ? REMEMBERED_SESSION_MS : DEFAULT_SESSION_MS");
+    expect(read("server/_core/cookies.ts")).toContain("httpOnly: true");
   });
 
-  it("tự xóa dữ liệu ghi nhớ khi đăng nhập mà bỏ tick và khi dữ liệu quá hạn", () => {
-    expect(login).toContain("else clearRememberedLogin();");
-    expect(login).toContain("if (Date.now() - parsed.savedAt > REMEMBER_LOGIN_TTL_MS)");
-    expect(login).toContain("localStorage.removeItem(REMEMBER_LOGIN_KEY)");
+  it("không lưu thông tin xác thực và xóa dữ liệu cũ khi mở app", () => {
+    expect(login).not.toContain("localStorage");
+    expect(login).not.toContain("sessionStorage");
+    expect(read("client/src/main.tsx")).toContain("purgeLegacyBrowserAccountData();");
   });
 
   it("giữ nguyên autocomplete cho trình duyệt quản lý mật khẩu", () => {

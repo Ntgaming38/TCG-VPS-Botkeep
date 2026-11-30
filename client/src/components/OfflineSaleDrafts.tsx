@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatYen } from "@shared/formatYen";
 import { useOnlineStatus } from "@/lib/useOfflineData";
+import { useAccountId } from "@/lib/accountContext";
 import {
   listOfflineSaleDrafts,
   offlineSaleDraftGross,
@@ -20,16 +21,23 @@ import {
  * have changed, so the user stays in control of when drafts hit the books.
  */
 export default function OfflineSaleDrafts({ refreshKey = 0 }: { refreshKey?: number }) {
+  const accountId = useAccountId();
   const utils = trpc.useUtils();
   const online = useOnlineStatus();
-  const [drafts, setDrafts] = useState<OfflineSaleDraft[]>(() => listOfflineSaleDrafts());
+  const [drafts, setDrafts] = useState<OfflineSaleDraft[]>(() => listOfflineSaleDrafts(accountId));
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [syncingAll, setSyncingAll] = useState(false);
   const remindedRef = useRef(false);
+  const mounted = useRef(false);
 
   const createSale = trpc.sales.create.useMutation();
 
-  const reload = useCallback(() => setDrafts(listOfflineSaleDrafts()), []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  const reload = useCallback(() => setDrafts(listOfflineSaleDrafts(accountId)), [accountId]);
   useEffect(() => {
     reload();
   }, [reload, refreshKey]);
@@ -56,11 +64,14 @@ export default function OfflineSaleDrafts({ refreshKey = 0 }: { refreshKey?: num
   };
 
   const syncDraft = async (draft: OfflineSaleDraft): Promise<boolean> => {
+    if (!mounted.current) return false;
     try {
       await createSale.mutateAsync(draft.payload);
-      removeOfflineSaleDraft(draft.id);
-      reload();
-      invalidateAfterSync();
+      removeOfflineSaleDraft(accountId, draft.id);
+      if (mounted.current) {
+        reload();
+        invalidateAfterSync();
+      }
       return true;
     } catch {
       return false;
@@ -70,6 +81,7 @@ export default function OfflineSaleDrafts({ refreshKey = 0 }: { refreshKey?: num
   const handleSyncOne = async (draft: OfflineSaleDraft) => {
     setSyncingId(draft.id);
     const ok = await syncDraft(draft);
+    if (!mounted.current) return;
     setSyncingId(null);
     if (ok) toast.success(`Đã đồng bộ giao dịch bán: ${draft.productName}.`);
     else toast.error(`Chưa đồng bộ được "${draft.productName}" — có thể sản phẩm đã hết hàng hoặc mạng chưa ổn định. Bản nháp vẫn được giữ lại.`);
@@ -81,13 +93,14 @@ export default function OfflineSaleDrafts({ refreshKey = 0 }: { refreshKey?: num
     for (const draft of [...drafts]) {
       if (await syncDraft(draft)) synced += 1;
     }
+    if (!mounted.current) return;
     setSyncingAll(false);
     if (synced > 0) toast.success(`Đã đồng bộ ${synced} giao dịch bán nháp.`);
     if (synced < drafts.length) toast.error(`Còn ${drafts.length - synced} bản nháp chưa đồng bộ được — kiểm tra tồn kho rồi thử lại.`);
   };
 
   const handleDelete = (draft: OfflineSaleDraft) => {
-    removeOfflineSaleDraft(draft.id);
+    removeOfflineSaleDraft(accountId, draft.id);
     reload();
     toast.success(`Đã xoá bản nháp: ${draft.productName}.`);
   };

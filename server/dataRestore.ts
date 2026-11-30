@@ -15,7 +15,8 @@ import {
   trashItems,
   users,
 } from "../drizzle/schema";
-import { getDb, updateUserProfile } from "./db";
+import { getDb } from "./db";
+import { getTrashSnapshotId, parseTrashSnapshot } from "./trashSnapshot";
 import type { DataBackupRestorePayload } from "@shared/dataBackupRestore";
 import { saveReportBranding } from "./reportBranding";
 import { updateChyusenNotificationSettings } from "./chyusenDb";
@@ -85,9 +86,10 @@ function backupProduct(row: BackupRow, userId: number) {
 
 export type BackupRestoreMode = "merge" | "overwrite";
 
-export async function wipeUserDataForRestore(userId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+type Database = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+async function wipeUserDataForRestore(db: Transaction, userId: number) {
   // Xóa theo thứ tự FK con -> cha; chỉ xóa dữ liệu của đúng tài khoản.
   await db.delete(purchases).where(eq(purchases.userId, userId));
   await db.delete(sales).where(eq(sales.userId, userId));
@@ -112,9 +114,13 @@ export async function restoreDataBackup(
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
-  if (mode === "overwrite") {
-    await wipeUserDataForRestore(userId);
-  }
+  return db.transaction((tx) => applyBackup(tx, userId, payload, sourceFileName, mode));
+}
+
+async function applyBackup(db: Transaction, userId: number, payload: DataBackupRestorePayload, sourceFileName: string, mode: BackupRestoreMode) {
+  const [owner] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update").limit(1);
+  if (!owner) throw new Error("Không tìm thấy tài khoản người dùng.");
+  if (mode === "overwrite") await wipeUserDataForRestore(db, userId);
 
   const productIdMap = new Map<number, number>();
   let restoredProducts = 0;
@@ -123,6 +129,7 @@ export async function restoreDataBackup(
   let restoredChyusen = 0;
   let restoredSources = 0;
   const chyusenEntryIdMap = new Map<number, number>();
+  const chyusenSourceIdMap = new Map<number, number>();
 
   for (const row of payload.inventory || []) {
     const product = backupProduct(row, userId);
@@ -130,7 +137,7 @@ export async function restoreDataBackup(
     const existing = await db.select({ id: products.id }).from(products).where(and(eq(products.userId, userId), eq(products.name, product.name), eq(products.type, product.type), eq(products.buyPrice, product.buyPrice))).limit(1);
     const productId = existing[0]?.id;
     if (productId) {
-      await db.update(products).set(product).where(eq(products.id, productId));
+      await db.update(products).set(product).where(and(eq(products.id, productId), eq(products.userId, userId)));
       if (typeof row.id === "number") productIdMap.set(row.id, productId);
       restoredProducts += 1;
       continue;
@@ -175,7 +182,10 @@ export async function restoreDataBackup(
     const sourceUrl = asText(row.sourceUrl);
     if (mode !== "overwrite") {
       const duplicate = await db.select({ id: chyusenEntries.id }).from(chyusenEntries).where(and(eq(chyusenEntries.userId, userId), eq(chyusenEntries.title, title), eq(chyusenEntries.productName, productName))).limit(1);
-      if (duplicate[0]) continue;
+      if (duplicate[0]) {
+        if (typeof row.id === "number") chyusenEntryIdMap.set(row.id, duplicate[0].id);
+        continue;
+      }
     }
     const inserted = await db.insert(chyusenEntries).values({ userId, title, productName, series: asText(row.series, 100) || "Pokemon", productType: (asText(row.productType, 20) || "other") as "card" | "box" | "pack" | "set" | "other", shop: asText(row.shop, 100) || "Khác", customShopName: asText(row.customShopName, 255), sourceUrl, externalProductId: asText(row.externalProductId, 255), imageUrl: asText(row.imageUrl), price: row.price == null ? null : String(asNumber(row.price)), quantityLimit: asText(row.quantityLimit, 100), applicationStart: row.applicationStart ? asDate(row.applicationStart) : null, applicationEnd: row.applicationEnd ? asDate(row.applicationEnd) : null, resultDate: row.resultDate ? asDate(row.resultDate) : null, pickupStart: row.pickupStart ? asDate(row.pickupStart) : null, pickupEnd: row.pickupEnd ? asDate(row.pickupEnd) : null, pickupNote: asText(row.pickupNote, 500), requirements: asText(row.requirements), applicationStatus: (asText(row.applicationStatus, 32) || "not_registered") as "not_registered" | "registered" | "cancelled" | "won" | "lost" | "not_participating", resultStatus: (asText(row.resultStatus, 32) || "pending") as "pending" | "won" | "lost" | "unknown", sourceTimezone: asText(row.sourceTimezone, 64) || "Asia/Tokyo", parserStatus: (asText(row.parserStatus, 32) || "manual") as "manual" | "partial" | "detected" | "unavailable", parserNote: asText(row.parserNote), fieldConfidence: typeof row.fieldConfidence === "string" ? row.fieldConfidence : row.fieldConfidence ? JSON.stringify(row.fieldConfidence) : null, sourceContentHash: asText(row.sourceContentHash, 64), lastCheckedAt: row.lastCheckedAt ? asDate(row.lastCheckedAt) : null, resultCheckedAt: row.resultCheckedAt ? asDate(row.resultCheckedAt) : null, purchaseCreatedAt: row.purchaseCreatedAt ? asDate(row.purchaseCreatedAt) : null, deletedAt: row.deletedAt ? asDate(row.deletedAt) : null });
     if (typeof row.id === "number") chyusenEntryIdMap.set(row.id, inserted[0].insertId);
@@ -186,11 +196,15 @@ export async function restoreDataBackup(
     const sourceUrl = asText(row.sourceUrl, 2048)?.trim();
     if (!sourceUrl) continue;
     const existing = await db.select({ id: chyusenSources.id }).from(chyusenSources).where(and(eq(chyusenSources.userId, userId), eq(chyusenSources.sourceUrl, sourceUrl))).limit(1);
-    if (existing[0]) continue;
+    if (existing[0]) {
+      if (typeof row.id === "number") chyusenSourceIdMap.set(row.id, existing[0].id);
+      continue;
+    }
     const interval = [60, 180, 360, 720, 1440].includes(asInteger(row.checkIntervalMinutes, 360)) ? asInteger(row.checkIntervalMinutes, 360) : 360;
     const originalEntryId = typeof row.entryId === "number" ? Math.trunc(row.entryId) : -1;
     const sourceEntryId = chyusenEntryIdMap.get(originalEntryId);
-    await db.insert(chyusenSources).values({ userId, entryId: sourceEntryId || null, sourceUrl, label: asText(row.label, 255), isActive: asInteger(row.isActive, 1) ? 1 : 0, checkIntervalMinutes: interval, latestStatus: "monitoring" });
+    const [inserted] = await db.insert(chyusenSources).values({ userId, entryId: sourceEntryId || null, sourceUrl, label: asText(row.label, 255), isActive: asInteger(row.isActive, 1) ? 1 : 0, checkIntervalMinutes: interval, latestStatus: "monitoring" });
+    if (typeof row.id === "number") chyusenSourceIdMap.set(row.id, inserted.insertId);
     restoredSources += 1;
   }
 
@@ -198,7 +212,7 @@ export async function restoreDataBackup(
   if (notificationSettings) {
     const readBoolean = (key: string) => typeof notificationSettings[key] === "number" ? Boolean(notificationSettings[key]) : typeof notificationSettings[key] === "boolean" ? notificationSettings[key] : undefined;
     const deadlineHours = Array.isArray(notificationSettings.deadlineHours) ? notificationSettings.deadlineHours.filter((value): value is number => typeof value === "number") : undefined;
-    await updateChyusenNotificationSettings(userId, { lotteryNew: readBoolean("lotteryNew"), lotteryExpiring: readBoolean("lotteryExpiring"), lotteryResult: readBoolean("lotteryResult"), lotteryChanged: readBoolean("lotteryChanged"), lotteryWon: readBoolean("lotteryWon"), lotteryLost: readBoolean("lotteryLost"), soundNewEnabled: readBoolean("soundNewEnabled"), soundUrgentEnabled: readBoolean("soundUrgentEnabled"), quietHoursEnabled: readBoolean("quietHoursEnabled"), deadlineHours, quietStart: asText(notificationSettings.quietStart, 5) || undefined, quietEnd: asText(notificationSettings.quietEnd, 5) || undefined });
+    await updateChyusenNotificationSettings(userId, { lotteryNew: readBoolean("lotteryNew"), lotteryExpiring: readBoolean("lotteryExpiring"), lotteryResult: readBoolean("lotteryResult"), lotteryChanged: readBoolean("lotteryChanged"), lotteryWon: readBoolean("lotteryWon"), lotteryLost: readBoolean("lotteryLost"), soundNewEnabled: readBoolean("soundNewEnabled"), soundUrgentEnabled: readBoolean("soundUrgentEnabled"), quietHoursEnabled: readBoolean("quietHoursEnabled"), deadlineHours, quietStart: asText(notificationSettings.quietStart, 5) || undefined, quietEnd: asText(notificationSettings.quietEnd, 5) || undefined }, db);
   }
 
   // Khôi phục thông báo Chyusen (bỏ qua key đã tồn tại để tránh trùng).
@@ -216,7 +230,7 @@ export async function restoreDataBackup(
     await db.insert(chyusenNotifications).values({
       userId,
       entryId: chyusenEntryIdMap.get(originalEntryId) || null,
-      sourceId: typeof row.sourceId === "number" ? Math.trunc(row.sourceId) : null,
+      sourceId: typeof row.sourceId === "number" ? chyusenSourceIdMap.get(row.sourceId) ?? null : null,
       type,
       notificationKey,
       title,
@@ -283,17 +297,55 @@ export async function restoreDataBackup(
     restoredSnkrShop += 1;
   }
 
-  // Thùng rác — giữ snapshot để có thể xem và khôi phục tiếp từ UI.
+  // Backup identifiers refer to the exported database. Keep only validated data and
+  // remap references through records that were imported for the current account.
   let restoredTrash = 0;
-  const trashEntityTypes = new Set(["product", "purchase", "sale", "chyusen", "source", "notification"]);
   for (const row of payload.trash || []) {
-    const entityType = typeof row.entityType === "string" && trashEntityTypes.has(row.entityType) ? row.entityType : null;
     const title = asText(row.title, 255)?.trim();
-    const snapshot = asText(row.snapshot);
-    if (!entityType || !title || !snapshot) continue;
-    const existing = await db.select({ id: trashItems.id }).from(trashItems).where(and(eq(trashItems.userId, userId), eq(trashItems.entityType, entityType), eq(trashItems.title, title))).limit(1);
+    if (!title || typeof row.entityType !== "string" || typeof row.snapshot !== "string" ||
+        Buffer.byteLength(row.snapshot, "utf8") > 65_535) continue;
+    const snapshot = parseTrashSnapshot(row.entityType, row.snapshot);
+    if (!snapshot) continue;
+    switch (snapshot.type) {
+      case "purchase": {
+        if (!snapshot.data.productDeleted) {
+          const id = productIdMap.get(snapshot.data.product.id);
+          if (!id) continue;
+          snapshot.data.product.id = snapshot.data.purchase.productId = id;
+        }
+        break;
+      }
+      case "sale": {
+        const id = productIdMap.get(snapshot.data.product.id);
+        if (!id) continue;
+        snapshot.data.product.id = snapshot.data.sale.productId = id;
+        break;
+      }
+      case "source":
+        snapshot.data.source.entryId = chyusenEntryIdMap.get(snapshot.data.source.entryId ?? 0) ?? null;
+        break;
+      case "chyusen":
+        snapshot.data.imported = true;
+        break;
+      case "notification":
+        snapshot.data.imported = true;
+        snapshot.data.notification.entryId = chyusenEntryIdMap.get(snapshot.data.notification.entryId ?? 0) ?? null;
+        snapshot.data.notification.sourceId = chyusenSourceIdMap.get(snapshot.data.notification.sourceId ?? 0) ?? null;
+        break;
+    }
+    const serializedSnapshot = JSON.stringify(snapshot.data);
+    if (Buffer.byteLength(serializedSnapshot, "utf8") > 65_535) continue;
+    const existing = await db.select({ id: trashItems.id }).from(trashItems)
+      .where(and(eq(trashItems.userId, userId), eq(trashItems.entityType, snapshot.type), eq(trashItems.title, title))).limit(1);
     if (existing[0]) continue;
-    await db.insert(trashItems).values({ userId, entityType, entityId: asInteger(row.entityId), title, snapshot, deletedAt: row.deletedAt ? asDate(row.deletedAt) : new Date() });
+    await db.insert(trashItems).values({
+      userId,
+      entityType: snapshot.type,
+      entityId: getTrashSnapshotId(snapshot),
+      title,
+      snapshot: serializedSnapshot,
+      deletedAt: row.deletedAt ? asDate(row.deletedAt) : new Date(),
+    });
     restoredTrash += 1;
   }
   // Thương hiệu báo cáo PDF (màu nhấn + logo).
@@ -301,7 +353,7 @@ export async function restoreDataBackup(
   if (payload.reportBranding && typeof payload.reportBranding === "object") {
     const accentRaw = typeof payload.reportBranding.accentColor === "string" ? payload.reportBranding.accentColor : undefined;
     const logoRaw = typeof payload.reportBranding.logoUrl === "string" ? payload.reportBranding.logoUrl : null;
-    await saveReportBranding(userId, { accentColor: accentRaw, logoUrl: logoRaw });
+    await saveReportBranding(userId, { accentColor: accentRaw, logoUrl: logoRaw }, db);
     restoredBranding = true;
   }
 
@@ -309,16 +361,15 @@ export async function restoreDataBackup(
   let restoredProfile = false;
   if (payload.userProfile && typeof payload.userProfile === "object") {
     const profile = payload.userProfile;
-    await updateUserProfile(userId, {
-      nickname: typeof profile.nickname === "string" ? profile.nickname.slice(0, 60) || null : null,
-      avatarUrl: typeof profile.avatarUrl === "string" ? profile.avatarUrl : null,
-      avatarBorderColor: typeof profile.avatarBorderColor === "string" ? profile.avatarBorderColor.slice(0, 24) : null,
-    });
     const language = asText(profile.language, 10);
     const currency = asText(profile.currency, 10);
-    if (language || currency) {
-      await db.update(users).set({ ...(language ? { language } : {}), ...(currency ? { currency } : {}) }).where(eq(users.id, userId));
-    }
+    await db.update(users).set({
+      nickname: asText(profile.nickname, 60) || null,
+      avatarUrl: typeof profile.avatarUrl === "string" ? profile.avatarUrl : null,
+      avatarBorderColor: asText(profile.avatarBorderColor, 24),
+      ...(language ? { language } : {}),
+      ...(currency ? { currency } : {}),
+    }).where(eq(users.id, userId));
     restoredProfile = true;
   }
 

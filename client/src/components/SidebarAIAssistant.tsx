@@ -8,10 +8,26 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { trpc } from "@/lib/trpc";
 import { normalizeAiCurrencyToYen } from "@shared/aiCurrency";
 import { AI_CHAT_SETTINGS_EVENT, getAiChatEnabled } from "@/lib/aiChatSettings";
+import { useAccountId } from "@/lib/accountContext";
+import { AI_HISTORY_PREFIX, browserStorage } from "@/lib/browserAccountData";
 
-const STORAGE_KEY = "tcg-manager-ai-assistant-history";
+function readHistory(storageKey: string): Message[] {
+  try {
+    const stored = browserStorage("sessionStorage")?.getItem(storageKey);
+    if (!stored) return [];
+    const parsed = JSON.parse(stored) as Message[];
+    return Array.isArray(parsed)
+      ? parsed.filter((item) => (item?.role === "assistant" || item?.role === "user") && typeof item.content === "string")
+        .slice(-12)
+        .map((item) => ({ ...item, content: item.role === "assistant" ? normalizeAiCurrencyToYen(item.content) : item.content }))
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export function SidebarAIAssistant() {
+  const storageKey = AI_HISTORY_PREFIX + useAccountId();
   const [enabled, setEnabled] = useState<boolean>(() => getAiChatEnabled());
 
   useEffect(() => {
@@ -25,24 +41,19 @@ export function SidebarAIAssistant() {
   }, []);
 
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => readHistory(storageKey));
 
   const { data: analysisContext } = trpc.ai.analysisChartData.useQuery(undefined, { enabled: open });
 
   useEffect(() => {
     try {
-      const stored = sessionStorage.getItem(STORAGE_KEY);
-      if (!stored) return;
-      const parsed = JSON.parse(stored) as Message[];
-      if (Array.isArray(parsed)) setMessages(parsed.filter((item) => item?.role !== "system" && typeof item?.content === "string").slice(-12).map((item) => ({ ...item, content: item.role === "assistant" ? normalizeAiCurrencyToYen(item.content) : item.content })));
+      const storage = browserStorage("sessionStorage");
+      if (messages.length) storage?.setItem(storageKey, JSON.stringify(messages.slice(-12)));
+      else storage?.removeItem(storageKey);
     } catch {
-      sessionStorage.removeItem(STORAGE_KEY);
+      // Chat remains available when storage is disabled.
     }
-  }, []);
-
-  useEffect(() => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-12)));
-  }, [messages]);
+  }, [messages, storageKey]);
 
   const dynamicPrompts = useMemo(() => {
     const topCards = analysisContext?.topCardsAnalysis || [];
@@ -95,7 +106,6 @@ export function SidebarAIAssistant() {
 
   const clearHistory = () => {
     setMessages([]);
-    sessionStorage.removeItem(STORAGE_KEY);
     toast.success("Đã xóa lịch sử trò chuyện của phiên này.");
   };
 

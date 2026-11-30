@@ -7,28 +7,22 @@
  * Pure logic with an injectable storage so it can be unit-tested in Node.
  */
 
+import { browserStorage, OFFLINE_SNAPSHOT_PREFIX, type StorageAccess } from "./browserAccountData";
+
 export interface OfflineSnapshot<T> {
   data: T;
   savedAt: number;
 }
 
-type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-const PREFIX = "tcg-offline-cache:v1:";
-
-function defaultStorage(): StorageLike | null {
-  try {
-    return typeof window !== "undefined" ? window.localStorage : null;
-  } catch {
-    return null;
-  }
+function snapshotStorageKey(accountId: number, key: string): string {
+  return `${OFFLINE_SNAPSHOT_PREFIX}${accountId}:${key}`;
 }
 
-export function saveOfflineSnapshot(key: string, data: unknown, storage: StorageLike | null = defaultStorage(), now: number = Date.now()): boolean {
+export function saveOfflineSnapshot(accountId: number, key: string, data: unknown, storage: StorageAccess | null = browserStorage("localStorage"), now: number = Date.now()): boolean {
   if (!storage) return false;
   try {
     const snapshot: OfflineSnapshot<unknown> = { data, savedAt: now };
-    storage.setItem(PREFIX + key, JSON.stringify(snapshot));
+    storage.setItem(snapshotStorageKey(accountId, key), JSON.stringify(snapshot));
     return true;
   } catch {
     // Quota exceeded or storage unavailable: offline viewing is best-effort.
@@ -36,24 +30,16 @@ export function saveOfflineSnapshot(key: string, data: unknown, storage: Storage
   }
 }
 
-export function readOfflineSnapshot<T>(key: string, storage: StorageLike | null = defaultStorage()): OfflineSnapshot<T> | null {
+export function readOfflineSnapshot<T>(accountId: number, key: string, storage: StorageAccess | null = browserStorage("localStorage")): OfflineSnapshot<T> | null {
   if (!storage) return null;
   try {
-    const raw = storage.getItem(PREFIX + key);
+    const raw = storage.getItem(snapshotStorageKey(accountId, key));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as OfflineSnapshot<T>;
     if (typeof parsed?.savedAt !== "number" || !("data" in parsed)) return null;
     return parsed;
   } catch {
     return null;
-  }
-}
-
-export function clearOfflineSnapshot(key: string, storage: StorageLike | null = defaultStorage()): void {
-  try {
-    storage?.removeItem(PREFIX + key);
-  } catch {
-    /* ignore */
   }
 }
 
@@ -105,12 +91,13 @@ export function filterProductsOffline<T extends OfflineFilterableProduct>(produc
  * narrowed client-side with the same filters the server would apply.
  */
 export function resolveProductsListFallback<T extends OfflineFilterableProduct>(
+  accountId: number,
   input: { type?: string; status?: string; search?: string },
-  storage: StorageLike | null = defaultStorage(),
+  storage: StorageAccess | null = browserStorage("localStorage"),
 ): OfflineSnapshot<T[]> | null {
-  const exact = readOfflineSnapshot<T[]>(productsListCacheKey(input), storage);
+  const exact = readOfflineSnapshot<T[]>(accountId, productsListCacheKey(input), storage);
   if (exact) return exact;
-  const base = readOfflineSnapshot<T[]>(productsListCacheKey(INVENTORY_DEFAULT_LIST_INPUT), storage);
+  const base = readOfflineSnapshot<T[]>(accountId, productsListCacheKey(INVENTORY_DEFAULT_LIST_INPUT), storage);
   if (!base) return null;
   return { data: filterProductsOffline(base.data, input), savedAt: base.savedAt };
 }

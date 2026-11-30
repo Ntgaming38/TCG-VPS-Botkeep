@@ -645,8 +645,10 @@ export async function createChyusenNotification(values: typeof chyusenNotificati
   }
 }
 
-export async function getChyusenNotificationSettings(userId: number) {
-  const db = await getDb();
+type NotificationSettingsDb = Pick<NonNullable<Awaited<ReturnType<typeof getDb>>>, "select" | "insert" | "update">;
+
+export async function getChyusenNotificationSettings(userId: number, database?: NotificationSettingsDb) {
+  const db = database ?? await getDb();
   if (!db) return undefined;
   const [existing] = await db.select().from(chyusenNotificationSettings).where(eq(chyusenNotificationSettings.userId, userId)).limit(1);
   if (existing) return { ...existing, deadlineHours: JSON.parse(existing.deadlineHoursJson || "[]") as number[] };
@@ -655,17 +657,17 @@ export async function getChyusenNotificationSettings(userId: number) {
   return created ? { ...created, deadlineHours: DEFAULT_CHYUSEN_DEADLINE_HOURS } : undefined;
 }
 
-export async function updateChyusenNotificationSettings(userId: number, input: Partial<{ lotteryNew: boolean; lotteryExpiring: boolean; lotteryResult: boolean; lotteryChanged: boolean; lotteryWon: boolean; lotteryLost: boolean; deadlineHours: number[]; soundNewEnabled: boolean; soundUrgentEnabled: boolean; quietHoursEnabled: boolean; quietStart: string; quietEnd: string }>) {
-  const db = await getDb();
+export async function updateChyusenNotificationSettings(userId: number, input: Partial<{ lotteryNew: boolean; lotteryExpiring: boolean; lotteryResult: boolean; lotteryChanged: boolean; lotteryWon: boolean; lotteryLost: boolean; deadlineHours: number[]; soundNewEnabled: boolean; soundUrgentEnabled: boolean; quietHoursEnabled: boolean; quietStart: string; quietEnd: string }>, database?: NotificationSettingsDb) {
+  const db = database ?? await getDb();
   if (!db) throw new Error("Database not available");
-  await getChyusenNotificationSettings(userId);
+  await getChyusenNotificationSettings(userId, db);
   const update: Record<string, unknown> = {};
   for (const key of ["lotteryNew", "lotteryExpiring", "lotteryResult", "lotteryChanged", "lotteryWon", "lotteryLost", "soundNewEnabled", "soundUrgentEnabled", "quietHoursEnabled"] as const) if (input[key] !== undefined) update[key] = input[key] ? 1 : 0;
   if (input.deadlineHours) update.deadlineHoursJson = JSON.stringify(Array.from(new Set(input.deadlineHours.filter((hour) => hour > 0 && hour <= 24 * 14))).sort((a, b) => b - a));
   if (input.quietStart !== undefined) update.quietStart = input.quietStart;
   if (input.quietEnd !== undefined) update.quietEnd = input.quietEnd;
   if (Object.keys(update).length) await db.update(chyusenNotificationSettings).set(update).where(eq(chyusenNotificationSettings.userId, userId));
-  return getChyusenNotificationSettings(userId);
+  return getChyusenNotificationSettings(userId, db);
 }
 
 export async function listChyusenSources(userId: number) {

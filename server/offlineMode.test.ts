@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { purgeLegacyBrowserAccountData } from "../client/src/lib/browserAccountData";
 import {
   filterProductsOffline,
   INVENTORY_DEFAULT_LIST_INPUT,
@@ -18,6 +19,8 @@ import {
 
 class MemoryStorage {
   private map = new Map<string, string>();
+  get length() { return this.map.size; }
+  key(index: number) { return [...this.map.keys()][index] ?? null; }
   getItem(key: string) {
     return this.map.has(key) ? this.map.get(key)! : null;
   }
@@ -39,17 +42,17 @@ const PRODUCTS = [
 describe("Snapshot dữ liệu offline", () => {
   it("lưu và đọc lại snapshot kèm thời điểm lưu", () => {
     const storage = new MemoryStorage();
-    expect(saveOfflineSnapshot("k", [{ id: 1 }], storage, 123456)).toBe(true);
-    const snapshot = readOfflineSnapshot<Array<{ id: number }>>("k", storage);
+    expect(saveOfflineSnapshot(1, "k", [{ id: 1 }], storage, 123456)).toBe(true);
+    const snapshot = readOfflineSnapshot<Array<{ id: number }>>(1, "k", storage);
     expect(snapshot?.savedAt).toBe(123456);
     expect(snapshot?.data).toEqual([{ id: 1 }]);
   });
 
   it("dữ liệu hỏng hoặc thiếu đều trả về null thay vì ném lỗi", () => {
     const storage = new MemoryStorage();
-    storage.setItem("tcg-offline-cache:v1:bad", "{not-json");
-    expect(readOfflineSnapshot("bad", storage)).toBeNull();
-    expect(readOfflineSnapshot("missing", storage)).toBeNull();
+    storage.setItem("tcg-offline-cache:v2:1:bad", "{not-json");
+    expect(readOfflineSnapshot(1, "bad", storage)).toBeNull();
+    expect(readOfflineSnapshot(1, "missing", storage)).toBeNull();
     const failingStorage = {
       getItem: () => null,
       setItem: () => {
@@ -57,7 +60,7 @@ describe("Snapshot dữ liệu offline", () => {
       },
       removeItem: () => {},
     };
-    expect(saveOfflineSnapshot("k", [], failingStorage)).toBe(false);
+    expect(saveOfflineSnapshot(1, "k", [], failingStorage)).toBe(false);
   });
 
   it("cache key ổn định bất kể thứ tự thuộc tính của bộ lọc", () => {
@@ -81,41 +84,69 @@ describe("Lọc sản phẩm offline phải khớp ngữ nghĩa lọc của serv
 
   it("fallback: ưu tiên snapshot đúng bộ lọc; thiếu thì lọc từ snapshot kho đầy đủ đã lưu", () => {
     const storage = new MemoryStorage();
-    saveOfflineSnapshot(productsListCacheKey(INVENTORY_DEFAULT_LIST_INPUT), PRODUCTS, storage, 999);
-    const fallback = resolveProductsListFallback({ type: "card" }, storage);
+    saveOfflineSnapshot(1, productsListCacheKey(INVENTORY_DEFAULT_LIST_INPUT), PRODUCTS, storage, 999);
+    const fallback = resolveProductsListFallback(1, { type: "card" }, storage);
     expect(fallback?.savedAt).toBe(999);
     expect(fallback?.data.map((p) => p.id)).toEqual([2]);
 
     const exactStorage = new MemoryStorage();
-    saveOfflineSnapshot(productsListCacheKey({ type: "card" }), [PRODUCTS[1]], exactStorage, 555);
-    saveOfflineSnapshot(productsListCacheKey(INVENTORY_DEFAULT_LIST_INPUT), PRODUCTS, exactStorage, 999);
-    const exact = resolveProductsListFallback({ type: "card" }, exactStorage);
+    saveOfflineSnapshot(1, productsListCacheKey({ type: "card" }), [PRODUCTS[1]], exactStorage, 555);
+    saveOfflineSnapshot(1, productsListCacheKey(INVENTORY_DEFAULT_LIST_INPUT), PRODUCTS, exactStorage, 999);
+    const exact = resolveProductsListFallback(1, { type: "card" }, exactStorage);
     expect(exact?.savedAt).toBe(555);
     expect(exact?.data.map((p) => p.id)).toEqual([2]);
 
-    expect(resolveProductsListFallback({ status: "all" }, new MemoryStorage())).toBeNull();
+    expect(resolveProductsListFallback(1, { status: "all" }, new MemoryStorage())).toBeNull();
   });
 });
 
 describe("Bản nháp bán offline", () => {
   it("thêm, liệt kê, tính tổng và xoá nháp trên bộ nhớ của thiết bị", () => {
     const storage = new MemoryStorage();
-    const first = addOfflineSaleDraft({ productId: 7, quantity: 2, salePrice: 15000, platform: "offline" }, "Box A", storage, 1000, "d1");
-    const second = addOfflineSaleDraft({ productId: 8, quantity: 1, salePrice: 3000 }, "Card B", storage, 2000, "d2");
-    expect(first.productName).toBe("Box A");
-    expect(offlineSaleDraftGross(first)).toBe(30000);
-    expect(offlineSaleDraftGross(second)).toBe(3000);
-    expect(listOfflineSaleDrafts(storage).map((draft) => draft.id)).toEqual(["d1", "d2"]);
-    expect(listOfflineSaleDrafts(storage)[0].payload).toEqual({ productId: 7, quantity: 2, salePrice: 15000, platform: "offline" });
-    removeOfflineSaleDraft("d1", storage);
-    expect(listOfflineSaleDrafts(storage).map((draft) => draft.id)).toEqual(["d2"]);
+    const first = addOfflineSaleDraft(1, { productId: 7, quantity: 2, salePrice: 15000, platform: "offline" }, "Box A", storage, 1000, "d1");
+    const second = addOfflineSaleDraft(1, { productId: 8, quantity: 1, salePrice: 3000 }, "Card B", storage, 2000, "d2");
+    expect(first?.productName).toBe("Box A");
+    expect(offlineSaleDraftGross(first!)).toBe(30000);
+    expect(offlineSaleDraftGross(second!)).toBe(3000);
+    expect(listOfflineSaleDrafts(1, storage).map((draft) => draft.id)).toEqual(["d1", "d2"]);
+    expect(listOfflineSaleDrafts(1, storage)[0].payload).toEqual({ productId: 7, quantity: 2, salePrice: 15000, platform: "offline" });
+    removeOfflineSaleDraft(1, "d1", storage);
+    expect(listOfflineSaleDrafts(1, storage).map((draft) => draft.id)).toEqual(["d2"]);
   });
 
   it("dữ liệu nháp hỏng không làm sập danh sách", () => {
     const storage = new MemoryStorage();
-    storage.setItem("tcg-offline-sale-drafts:v1", "[{\"id\": 42}, null, {\"id\":\"ok\",\"payload\":{\"productId\":1}}]");
-    const drafts = listOfflineSaleDrafts(storage);
+    storage.setItem("tcg-offline-sale-drafts:v2:1", "[{\"id\": 42}, null, {\"id\":\"ok\",\"payload\":{\"productId\":1}}]");
+    const drafts = listOfflineSaleDrafts(1, storage);
     expect(drafts.map((draft) => draft.id)).toEqual(["ok"]);
+  });
+});
+
+describe("Tách dữ liệu offline theo tài khoản", () => {
+  it("chỉ tài khoản sở hữu mới đọc được snapshot và bản nháp của mình", () => {
+    const storage = new MemoryStorage();
+    saveOfflineSnapshot(1, productsListCacheKey({}), PRODUCTS, storage);
+    addOfflineSaleDraft(1, { productId: 7, quantity: 1, salePrice: 3000 }, "Card A", storage);
+    expect(resolveProductsListFallback(2, {}, storage)).toBeNull();
+    expect(listOfflineSaleDrafts(2, storage)).toEqual([]);
+    expect(resolveProductsListFallback(1, {}, storage)?.data).toEqual(PRODUCTS);
+    expect(listOfflineSaleDrafts(1, storage)).toHaveLength(1);
+  });
+
+  it("xóa dữ liệu không rõ tài khoản của phiên bản cũ và giữ dữ liệu đã phân vùng", () => {
+    const local = new MemoryStorage();
+    const session = new MemoryStorage();
+    local.setItem("tcg.remember_login", "legacy");
+    local.setItem("tcg-offline-cache:v1:products.list:{}", "legacy");
+    local.setItem("tcg-offline-sale-drafts:v1", "legacy");
+    session.setItem("tcg-manager-ai-assistant-history", "legacy");
+    saveOfflineSnapshot(1, "k", [], local);
+    purgeLegacyBrowserAccountData(local, session);
+    expect(local.getItem("tcg.remember_login")).toBeNull();
+    expect(local.getItem("tcg-offline-cache:v1:products.list:{}")).toBeNull();
+    expect(local.getItem("tcg-offline-sale-drafts:v1")).toBeNull();
+    expect(session.getItem("tcg-manager-ai-assistant-history")).toBeNull();
+    expect(readOfflineSnapshot(1, "k", local)?.data).toEqual([]);
   });
 });
 
@@ -126,7 +157,7 @@ describe("Nối dây chế độ offline", () => {
   it("service worker cache app shell nhưng tuyệt đối không cache /api/ và vẫn giữ xử lý push", () => {
     const sw = read("client/public/sw.js");
     expect(sw).toContain('addEventListener("fetch"');
-    expect(sw).toContain('url.pathname.startsWith("/api/")');
+    expect(sw).toContain('pathname.startsWith("/api/")');
     expect(sw).toContain("APP_SHELL_CACHE");
     expect(sw).toContain('request.mode === "navigate"');
     expect(sw).toContain('addEventListener("push"');

@@ -24,6 +24,9 @@ export function registerLocalAuthRoutes(app: Express) {
         return res.status(400).json({ error: "Thiếu email/password" });
       }
       const normalizedEmail = email.trim().toLowerCase();
+      if (!normalizedEmail || email.length > 320 || !password || password.length > 128) {
+        return res.status(400).json({ error: "Email hoặc mật khẩu không hợp lệ" });
+      }
       let user: Awaited<ReturnType<typeof db.getUserByOpenId>>;
 
       if (normalizedEmail === ENV.adminEmail.trim().toLowerCase()) {
@@ -75,10 +78,9 @@ export function registerLocalAuthRoutes(app: Express) {
       // forcing a fresh login on every open regardless of token expiry.
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: expiresInMs });
       return res.json({ ok: true });
-    } catch (e: any) {
-      console.error("[LocalAuth] login failed", e?.cause ?? e);
-      const root = e?.cause?.message || e?.message || String(e);
-      return res.status(500).json({ error: `Login failed: ${root}` });
+    } catch (error) {
+      console.error("[LocalAuth] login failed", (error as { code?: string })?.code);
+      return res.status(500).json({ error: "Không thể đăng nhập. Vui lòng thử lại." });
     }
   });
 

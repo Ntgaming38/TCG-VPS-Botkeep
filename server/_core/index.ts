@@ -2,13 +2,14 @@ import "dotenv/config";
 import express from "express";
 import { createServer } from "http";
 import net from "net";
-import path from "node:path";
+import { registerBackupDownload } from "./backupDownload";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerLocalAuthRoutes } from "./localAuth";
 import { registerEmailAuthRoutes } from "./emailAuthRoutes";
+import { registerAuthRequestLimits } from "./authRateLimit";
 import { registerGoogleAuthRoutes } from "./googleAuth";
-import { registerStorageProxy } from "./storageProxy";
+import { registerPublicUploads, registerStorageProxy } from "./storageProxy";
 import { ENV } from "./env";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -50,12 +51,14 @@ async function startServer() {
   // Compress responses (gzip) — the SPA bundle is ~3 MB of JS and the host
   // connection is slow; this must wrap every route/static handler below.
   app.use(createResponseCompression());
+  registerAuthRequestLimits(app);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   // Serve local uploads (self-host). Forge proxy kept for old Manus data.
-  app.use("/uploads", express.static(path.resolve(ENV.storageDir)));
+  registerPublicUploads(app);
   registerStorageProxy(app);
+  registerBackupDownload(app);
   registerLocalAuthRoutes(app);
   registerEmailAuthRoutes(app);
   registerGoogleAuthRoutes(app);

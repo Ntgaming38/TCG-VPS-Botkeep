@@ -3,7 +3,7 @@ import { activityLogs, snkrShopItems, snkrShopPriceHistory, snkrShopSyncConfig }
 import { normalizeCardRank } from "../shared/cardRank";
 import { getDb } from "./db";
 import { fetchSnkrdunkPrice, fetchSnkrdunkProductMetadata, fetchSnkrdunkQuantityPrices, isSnkrdunkGenericImageUrl, isValidSnkrdunkUrl } from "./snkrdunk";
-import { tryWhitenBuffer, whitenAndStoreImage } from "./imageWhiten";
+import { fetchSnkrRasterImage, tryWhitenBuffer, whitenAndStoreImage } from "./imageWhiten";
 import { processMarketplaceManualSyncBatch } from "./marketplaceManualSyncBatch";
 import { buildSnkrPriceChangePush, sendPushToUser, type SnkrPriceChange } from "./push";
 import { storagePut } from "./storage";
@@ -24,19 +24,8 @@ type CreateSnkrShopItemInput = {
 
 type UpdateSnkrShopItemInput = Partial<CreateSnkrShopItemInput> & { imageZoom?: number; imagePositionX?: number; imagePositionY?: number };
 
-const MAX_SNKR_PRODUCT_IMAGE_BYTES = 8 * 1024 * 1024;
-
 function isStoredProductImage(imageUrl: string | null | undefined) {
   return Boolean(imageUrl?.startsWith("/manus-storage/"));
-}
-
-function getImageExtension(contentType: string, imageUrl: string) {
-  if (contentType.includes("png")) return "png";
-  if (contentType.includes("webp")) return "webp";
-  if (contentType.includes("gif")) return "gif";
-  if (contentType.includes("jpeg") || contentType.includes("jpg")) return "jpg";
-  const pathname = new URL(imageUrl).pathname.toLowerCase();
-  return pathname.endsWith(".png") ? "png" : pathname.endsWith(".webp") ? "webp" : "jpg";
 }
 
 /** Downloads only public SNKRDUNK images, stores bytes privately, and returns a durable app URL. */
@@ -45,24 +34,7 @@ async function persistSnkrShopProductImage(imageUrl: string | null, userId: numb
   if (isStoredProductImage(imageUrl)) return { imageUrl, error: null };
 
   try {
-    const parsedUrl = new URL(imageUrl);
-    const hostname = parsedUrl.hostname.toLowerCase();
-    if (parsedUrl.protocol !== "https:" || (hostname !== "snkrdunk.com" && !hostname.endsWith(".snkrdunk.com"))) {
-      throw new Error("Nguồn ảnh không thuộc SNKRDUNK.");
-    }
-    const response = await fetch(parsedUrl, {
-      headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,*/*;q=0.8", "User-Agent": "Mozilla/5.0 (compatible; TCGManager/1.0; +https://snkrdunk.com)" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(12_000),
-    });
-    if (!response.ok) throw new Error(`Nguồn ảnh trả về HTTP ${response.status}.`);
-    const contentType = response.headers.get("content-type")?.split(";")[0]?.toLowerCase() || "";
-    if (!contentType.startsWith("image/")) throw new Error("Nguồn không trả về tệp hình ảnh hợp lệ.");
-    const contentLength = Number(response.headers.get("content-length") || 0);
-    if (contentLength > MAX_SNKR_PRODUCT_IMAGE_BYTES) throw new Error("Ảnh vượt quá giới hạn 8 MB.");
-    const imageBytes = Buffer.from(await response.arrayBuffer());
-    if (!imageBytes.length || imageBytes.length > MAX_SNKR_PRODUCT_IMAGE_BYTES) throw new Error("Ảnh rỗng hoặc vượt quá giới hạn 8 MB.");
-    const extension = getImageExtension(contentType, parsedUrl.toString());
+    const { buffer: imageBytes, contentType, extension } = await fetchSnkrRasterImage(imageUrl);
     const stored = await storagePut(`snkr-shop/${userId}/product-${itemId}.${extension}`, imageBytes, contentType);
     // Tự động tẩy nền đen studio thành trắng khi nhập link. Vùng tẩy phải đủ
     // lớn (>=15% ảnh) nên viền Card đen và chi tiết tối được giữ nguyên.
@@ -120,7 +92,7 @@ export async function whitenSnkrShopImage(itemId: number, userId: number) {
   const { db, item } = await getOwnedItem(itemId, userId);
   let imageUrl: string;
   try {
-    ({ url: imageUrl } = await whitenAndStoreImage(item.imageUrl, `snkr-shop/${itemId}`));
+    ({ url: imageUrl } = await whitenAndStoreImage(item.imageUrl, { kind: "snkr-shop", userId, id: itemId }));
   } catch (e: any) {
     console.error("[whitenSnkrShopImage] failed", e?.cause ?? e);
     throw new Error(e?.message || "Tẩy nền ảnh thất bại.");
