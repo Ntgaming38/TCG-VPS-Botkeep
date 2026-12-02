@@ -75,7 +75,7 @@ export function removeOfflineSaleDraft(accountId: number, id: string, storage: S
   persist(accountId, next, storage);
 }
 
-/** Gross amount of a draft (salePrice × quantity), before fees — display only. */
+/** Gross amount of a draft (total entered for the sale), before fees — display only. */
 export function offlineSaleDraftGross(draft: OfflineSaleDraft): number {
-  return (draft.payload.salePrice || 0) * (draft.payload.quantity || 0);
+  return draft.payload.salePrice || 0;
 }

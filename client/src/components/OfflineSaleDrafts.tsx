@@ -66,7 +66,7 @@ export default function OfflineSaleDrafts({ refreshKey = 0 }: { refreshKey?: num
   const syncDraft = async (draft: OfflineSaleDraft): Promise<boolean> => {
     if (!mounted.current) return false;
     try {
-      await createSale.mutateAsync(draft.payload);
+      await createSale.mutateAsync({ ...draft.payload, draftId: draft.id });
       removeOfflineSaleDraft(accountId, draft.id);
       if (mounted.current) {
         reload();

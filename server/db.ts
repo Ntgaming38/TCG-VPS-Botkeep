@@ -1,6 +1,7 @@
 import { eq, and, like, sql, desc, inArray, asc, isNotNull, isNull, lt, ne, or, gte } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, authCredentials, users, products, purchases, sales, priceHistory, shops, saleLocations, activityLogs, chyusenEntries, marketplaceSyncConfig, marketplaceSyncErrors, loginEvents } from "../drizzle/schema";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
+import { InsertUser, authCredentials, users, products, purchases, sales, offlineSaleReceipts, priceHistory, shops, saleLocations, activityLogs, chyusenEntries, marketplaceSyncConfig, marketplaceSyncErrors, loginEvents } from "../drizzle/schema";
 import type { InsertProduct, InsertPurchase, InsertSale, InsertShop } from "../drizzle/schema";
 import { ENV } from './_core/env';
 import { fetchSnkrdunkPrice, fetchSnkrdunkProductMetadata, isSnkrdunkGenericImageUrl, isValidSnkrdunkUrl } from './snkrdunk';
@@ -24,9 +25,24 @@ import { getCardRankLabel, normalizeCardRank } from '../shared/cardRank';
 import { findMatchingPurchaseInventoryLot, getPurchaseUnitPrice } from '../shared/purchaseInventoryLot';
 import { createTrashItem } from './trashDb';
 
-let _db: ReturnType<typeof drizzle> | null = null;
+let _db: MySql2Database | null = null;
 
-export async function getDb() {
+const activeTransaction = new AsyncLocalStorage<MySql2Database>();
+
+// All nested ledger, history and trash helpers share this account's transaction.
+export async function withAccountWrite<T>(userId: number, work: () => Promise<T>): Promise<T> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const [owner] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+    if (!owner) throw new Error("Không tìm thấy tài khoản.");
+    return activeTransaction.run(tx, work);
+  });
+}
+
+export async function getDb(): Promise<MySql2Database | null> {
+  const tx = activeTransaction.getStore();
+  if (tx) return tx;
   if (!_db && process.env.DATABASE_URL) {
     try {
       _db = drizzle(process.env.DATABASE_URL);
@@ -379,127 +395,131 @@ async function reconcileProductPurchaseLedger(
 }
 
 export async function createProduct(data: InsertProduct) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  const normalizedName = data.name.trim();
-  if (!normalizedName) throw new Error("Tên sản phẩm không được để trống");
-  const totalBuyPrice = Number(data.buyPrice || 0);
-  const quantity = Math.max(1, Number(data.quantity || 1));
-  const unitPrice = getPurchaseUnitPrice(totalBuyPrice, quantity);
-  const matchingNameAndTypeProducts = await db.select().from(products)
-    .where(and(eq(products.userId, data.userId), eq(products.name, normalizedName), eq(products.type, data.type)))
-    .limit(100).catch((e: any) => {
-      console.error("[createProduct] match query failed", e?.cause ?? e);
-      throw new Error(`Không đọc được kho: ${e?.cause?.message || e?.message || String(e)}`);
-    });
-  const matchingLot = findMatchingPurchaseInventoryLot(matchingNameAndTypeProducts, data.type, unitPrice);
+  return withAccountWrite(data.userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
+    const normalizedName = data.name.trim();
+    if (!normalizedName) throw new Error("Tên sản phẩm không được để trống");
+    const totalBuyPrice = Number(data.buyPrice || 0);
+    const quantity = Math.max(1, Number(data.quantity || 1));
+    const unitPrice = getPurchaseUnitPrice(totalBuyPrice, quantity);
+    const matchingNameAndTypeProducts = await db.select().from(products)
+      .where(and(eq(products.userId, data.userId), eq(products.name, normalizedName), eq(products.type, data.type)))
+      .limit(100).catch((e: any) => {
+        console.error("[createProduct] match query failed", e?.cause ?? e);
+        throw new Error(`Không đọc được kho: ${e?.cause?.message || e?.message || String(e)}`);
+      });
+    const matchingLot = findMatchingPurchaseInventoryLot(matchingNameAndTypeProducts, data.type, unitPrice);
 
-  if (matchingLot) {
-    const nextQuantity = (matchingLot.quantity || 0) + quantity;
-    await db.update(products).set({
-      quantity: nextQuantity,
-      status: "in_stock",
-    }).where(and(eq(products.id, matchingLot.id), eq(products.userId, data.userId)));
+    if (matchingLot) {
+      const nextQuantity = (matchingLot.quantity || 0) + quantity;
+      await db.update(products).set({
+        quantity: nextQuantity,
+        status: "in_stock",
+      }).where(and(eq(products.id, matchingLot.id), eq(products.userId, data.userId)));
+      await db.insert(activityLogs).values({
+        userId: data.userId,
+        action: "product_created",
+        description: `Gộp sản phẩm cùng tên và giá mua/SP: ${normalizedName} (${data.type})`,
+        entityType: "product",
+        entityId: matchingLot.id,
+        ...serializeActivityChange(null, { ...data, name: normalizedName, buyPrice: String(unitPrice), totalBuyPrice, quantity, mergedIntoProductId: matchingLot.id }),
+      });
+      const purchaseId = await insertProductFormPurchaseRecord(db, {
+        userId: data.userId,
+        productId: matchingLot.id,
+        productName: normalizedName,
+        quantity,
+        unitPrice,
+        totalPrice: totalBuyPrice,
+        note: data.description ?? null,
+      });
+      return { id: matchingLot.id, merged: true, purchaseId };
+    }
+
+    const result = await db.insert(products).values({ ...data, name: normalizedName, buyPrice: String(unitPrice) });
     await db.insert(activityLogs).values({
       userId: data.userId,
       action: "product_created",
-      description: `Gộp sản phẩm cùng tên và giá mua/SP: ${normalizedName} (${data.type})`,
+      description: `Thêm sản phẩm: ${normalizedName} (${data.type})`,
       entityType: "product",
-      entityId: matchingLot.id,
-      ...serializeActivityChange(null, { ...data, name: normalizedName, buyPrice: String(unitPrice), totalBuyPrice, quantity, mergedIntoProductId: matchingLot.id }),
+      entityId: result[0].insertId,
+      ...serializeActivityChange(null, { ...data, name: normalizedName, buyPrice: String(unitPrice), totalBuyPrice }),
     });
     const purchaseId = await insertProductFormPurchaseRecord(db, {
       userId: data.userId,
-      productId: matchingLot.id,
+      productId: result[0].insertId,
       productName: normalizedName,
       quantity,
       unitPrice,
       totalPrice: totalBuyPrice,
       note: data.description ?? null,
     });
-    return { id: matchingLot.id, merged: true, purchaseId };
-  }
-
-  const result = await db.insert(products).values({ ...data, name: normalizedName, buyPrice: String(unitPrice) });
-  await db.insert(activityLogs).values({
-    userId: data.userId,
-    action: "product_created",
-    description: `Thêm sản phẩm: ${normalizedName} (${data.type})`,
-    entityType: "product",
-    entityId: result[0].insertId,
-    ...serializeActivityChange(null, { ...data, name: normalizedName, buyPrice: String(unitPrice), totalBuyPrice }),
+    return { id: result[0].insertId, merged: false, purchaseId };
   });
-  const purchaseId = await insertProductFormPurchaseRecord(db, {
-    userId: data.userId,
-    productId: result[0].insertId,
-    productName: normalizedName,
-    quantity,
-    unitPrice,
-    totalPrice: totalBuyPrice,
-    note: data.description ?? null,
-  });
-  return { id: result[0].insertId, merged: false, purchaseId };
 }
 
 export async function updateProduct(id: number, userId: number, data: Partial<InsertProduct>) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  // Validation: if quantity is being updated, ensure consistency
-  const product = await getProductById(id);
-  if (!product || product.userId !== userId) throw new Error("Sản phẩm không tồn tại");
-  if (data.buyPrice !== undefined) {
-    const quantityForPrice = Number(data.quantity ?? product.quantity ?? 0);
-    data.buyPrice = String(getPurchaseUnitPrice(Number(data.buyPrice), quantityForPrice));
-  }
-  if (data.quantity !== undefined) {
-    const newQty = data.quantity as number;
-    if (newQty < 0) throw new Error("Số lượng không thể âm");
-    if (newQty < (product.damagedQuantity || 0)) {
-      throw new Error("Số lượng không thể nhỏ hơn số lượng hàng hỏng");
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
+    // Validation: if quantity is being updated, ensure consistency
+    const product = await getProductById(id);
+    if (!product || product.userId !== userId) throw new Error("Sản phẩm không tồn tại");
+    if (data.buyPrice !== undefined) {
+      const quantityForPrice = Number(data.quantity ?? product.quantity ?? 0);
+      data.buyPrice = String(getPurchaseUnitPrice(Number(data.buyPrice), quantityForPrice));
     }
-    // Auto-update status based on quantity
-    if (newQty <= 0) {
-      data.status = "sold" as any;
-    } else if (product.status === "sold") {
-      data.status = "in_stock" as any;
+    if (data.quantity !== undefined) {
+      const newQty = data.quantity as number;
+      if (newQty < 0) throw new Error("Số lượng không thể âm");
+      if (newQty < (product.damagedQuantity || 0)) {
+        throw new Error("Số lượng không thể nhỏ hơn số lượng hàng hỏng");
+      }
+      // Auto-update status based on quantity
+      if (newQty <= 0) {
+        data.status = "sold" as any;
+      } else if (product.status === "sold") {
+        data.status = "in_stock" as any;
+      }
     }
-  }
-  if (product.type === "card" && data.condition !== undefined) {
-    const nextRank = normalizeCardRank(data.condition);
-    data.condition = nextRank;
-    if (nextRank !== normalizeCardRank(product.condition)) {
-      data.snkrdunkLastSyncedAt = null;
+    if (product.type === "card" && data.condition !== undefined) {
+      const nextRank = normalizeCardRank(data.condition);
+      data.condition = nextRank;
+      if (nextRank !== normalizeCardRank(product.condition)) {
+        data.snkrdunkLastSyncedAt = null;
+      }
     }
-  }
-  await db.update(products).set(data).where(and(eq(products.id, id), eq(products.userId, userId)));
-  // Log activity
-  if (product) {
-    await db.insert(activityLogs).values({
-      userId,
-      action: "product_updated",
-      description: `Sửa sản phẩm: ${product.name}`,
-      entityType: "product",
-      entityId: id,
-      ...serializeActivityChange(product, { ...product, ...data }),
-    });
-  }
-  // Keep the purchases ledger in step with quantity/buy-price edits, so a
-  // correction made here shows the same numbers in Mua hàng and Reports as
-  // one made through the purchase form. Other edits (name, image, market
-  // price…) do not touch the ledger.
-  if (data.quantity !== undefined || data.buyPrice !== undefined) {
-    const oldQuantity = Number(product.quantity ?? 0);
-    const oldUnitPrice = Number(product.buyPrice ?? 0);
-    const newQuantity = Number(data.quantity ?? product.quantity ?? 0);
-    const newUnitPrice = data.buyPrice !== undefined ? Number(data.buyPrice) : oldUnitPrice;
-    if (newQuantity !== oldQuantity || newUnitPrice !== oldUnitPrice) {
-      await reconcileProductPurchaseLedger(db, product, {
-        quantityDelta: newQuantity - oldQuantity,
-        newUnitPrice,
-        newQuantity,
+    await db.update(products).set(data).where(and(eq(products.id, id), eq(products.userId, userId)));
+    // Log activity
+    if (product) {
+      await db.insert(activityLogs).values({
+        userId,
+        action: "product_updated",
+        description: `Sửa sản phẩm: ${product.name}`,
+        entityType: "product",
+        entityId: id,
+        ...serializeActivityChange(product, { ...product, ...data }),
       });
     }
-  }
+    // Keep the purchases ledger in step with quantity/buy-price edits, so a
+    // correction made here shows the same numbers in Mua hàng and Reports as
+    // one made through the purchase form. Other edits (name, image, market
+    // price…) do not touch the ledger.
+    if (data.quantity !== undefined || data.buyPrice !== undefined) {
+      const oldQuantity = Number(product.quantity ?? 0);
+      const oldUnitPrice = Number(product.buyPrice ?? 0);
+      const newQuantity = Number(data.quantity ?? product.quantity ?? 0);
+      const newUnitPrice = data.buyPrice !== undefined ? Number(data.buyPrice) : oldUnitPrice;
+      if (newQuantity !== oldQuantity || newUnitPrice !== oldUnitPrice) {
+        await reconcileProductPurchaseLedger(db, product, {
+          quantityDelta: newQuantity - oldQuantity,
+          newUnitPrice,
+          newQuantity,
+        });
+      }
+    }
+  });
 }
 
 export async function updateProductImageZoom(id: number, userId: number, imageZoom: number, imagePositionX = 0, imagePositionY = 0) {
@@ -515,33 +535,35 @@ export async function updateProductImageZoom(id: number, userId: number, imageZo
 }
 
 export async function deleteProduct(id: number, userId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
-  // Get product info before deleting for logging
-  const product = await getProductById(id);
-  if (!product || product.userId !== userId) throw new Error("Sản phẩm không tồn tại");
-  const relatedSales = await db.select().from(sales).where(and(eq(sales.productId, id), eq(sales.userId, userId)));
-  const relatedPurchases = await db.select().from(purchases).where(and(eq(purchases.productId, id), eq(purchases.userId, userId)));
-  const trash = await createTrashItem(userId, {
-    entityType: "product",
-    entityId: id,
-    title: product.name,
-    snapshot: { product, purchases: relatedPurchases, sales: relatedSales },
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
+    // Get product info before deleting for logging
+    const product = await getProductById(id);
+    if (!product || product.userId !== userId) throw new Error("Sản phẩm không tồn tại");
+    const relatedSales = await db.select().from(sales).where(and(eq(sales.productId, id), eq(sales.userId, userId)));
+    const relatedPurchases = await db.select().from(purchases).where(and(eq(purchases.productId, id), eq(purchases.userId, userId)));
+    const trash = await createTrashItem(userId, {
+      entityType: "product",
+      entityId: id,
+      title: product.name,
+      snapshot: { product, purchases: relatedPurchases, sales: relatedSales },
+    });
+    // Delete related sales and purchases first
+    await db.delete(sales).where(and(eq(sales.productId, id), eq(sales.userId, userId)));
+    await db.delete(purchases).where(and(eq(purchases.productId, id), eq(purchases.userId, userId)));
+    await db.delete(products).where(and(eq(products.id, id), eq(products.userId, userId)));
+    // Log activity
+    await db.insert(activityLogs).values({
+      userId,
+      action: "product_deleted",
+      description: `Xoá sản phẩm: ${product.name} (${product.type})`,
+      entityType: "product",
+      entityId: id,
+      ...serializeActivityChange(product, null),
+    });
+    return { success: true, trashId: trash.id };
   });
-  // Delete related sales and purchases first
-  await db.delete(sales).where(and(eq(sales.productId, id), eq(sales.userId, userId)));
-  await db.delete(purchases).where(and(eq(purchases.productId, id), eq(purchases.userId, userId)));
-  await db.delete(products).where(and(eq(products.id, id), eq(products.userId, userId)));
-  // Log activity
-  await db.insert(activityLogs).values({
-    userId,
-    action: "product_deleted",
-    description: `Xoá sản phẩm: ${product.name} (${product.type})`,
-    entityType: "product",
-    entityId: id,
-    ...serializeActivityChange(product, null),
-  });
-  return { success: true, trashId: trash.id };
 }
 
 export async function getProductSuggestions(userId: number, search: string) {
@@ -965,39 +987,41 @@ export async function runMarketplaceAutoSync(taskUid: string): Promise<Marketpla
 export async function markProductAsDamaged(userId: number, data: {
   productId: number; damagedQty: number; damageNote?: string;
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
 
-  const product = await getProductById(data.productId);
-  if (!product || product.userId !== userId) throw new Error("Product not found");
-  
-  const availableQty = (product.quantity || 0) - (product.damagedQuantity || 0);
-  if (data.damagedQty > availableQty) throw new Error("Số lượng hỏng vượt quá số lượng còn tốt");
+    const product = await getProductById(data.productId);
+    if (!product || product.userId !== userId) throw new Error("Product not found");
 
-  const newDamagedQty = (product.damagedQuantity || 0) + data.damagedQty;
-  const existingNote = product.damageNote || "";
-  const newNote = data.damageNote 
-    ? (existingNote ? `${existingNote}\n[${new Date().toLocaleDateString('vi-VN')}] ${data.damageNote}` : `[${new Date().toLocaleDateString('vi-VN')}] ${data.damageNote}`)
-    : existingNote;
+    const availableQty = (product.quantity || 0) - (product.damagedQuantity || 0);
+    if (data.damagedQty > availableQty) throw new Error("Số lượng hỏng vượt quá số lượng còn tốt");
 
-  await db.update(products).set({
-    damagedQuantity: newDamagedQty,
-    damageNote: newNote || null,
-  }).where(and(eq(products.id, data.productId), eq(products.userId, userId)));
+    const newDamagedQty = (product.damagedQuantity || 0) + data.damagedQty;
+    const existingNote = product.damageNote || "";
+    const newNote = data.damageNote
+      ? (existingNote ? `${existingNote}\n[${new Date().toLocaleDateString('vi-VN')}] ${data.damageNote}` : `[${new Date().toLocaleDateString('vi-VN')}] ${data.damageNote}`)
+      : existingNote;
 
-  await db.insert(activityLogs).values({
-    userId,
-    action: "product_damaged",
-    description: `Đánh dấu ${data.damagedQty}x ${product.name} bị hỏng${data.damageNote ? ': ' + data.damageNote : ''}`,
-    entityType: "product",
-    entityId: data.productId,
-    ...serializeActivityChange(
-      { name: product.name, damagedQuantity: product.damagedQuantity, damageNote: product.damageNote },
-      { name: product.name, damagedQuantity: newDamagedQty, damageNote: newNote || null },
-    ),
+    await db.update(products).set({
+      damagedQuantity: newDamagedQty,
+      damageNote: newNote || null,
+    }).where(and(eq(products.id, data.productId), eq(products.userId, userId)));
+
+    await db.insert(activityLogs).values({
+      userId,
+      action: "product_damaged",
+      description: `Đánh dấu ${data.damagedQty}x ${product.name} bị hỏng${data.damageNote ? ': ' + data.damageNote : ''}`,
+      entityType: "product",
+      entityId: data.productId,
+      ...serializeActivityChange(
+        { name: product.name, damagedQuantity: product.damagedQuantity, damageNote: product.damageNote },
+        { name: product.name, damagedQuantity: newDamagedQty, damageNote: newNote || null },
+      ),
+    });
+
+    return { newDamagedQty };
   });
-
-  return { newDamagedQty };
 }
 
 export async function getDamagedProducts(userId: number) {
@@ -1115,74 +1139,76 @@ export async function createPurchase(userId: number, data: {
   productName: string; productType: string; series?: string; shop?: string;
   purchaseType?: string; quantity: number; price: number; note?: string;
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
 
-  const normalizedProductName = data.productName.trim();
-  if (!normalizedProductName) throw new Error("Tên sản phẩm không được để trống");
-  // Price is entered as the total for this purchase lot.
-  const totalPrice = data.price;
-  const unitPrice = getPurchaseUnitPrice(totalPrice, data.quantity);
+    const normalizedProductName = data.productName.trim();
+    if (!normalizedProductName) throw new Error("Tên sản phẩm không được để trống");
+    // Price is entered as the total for this purchase lot.
+    const totalPrice = data.price;
+    const unitPrice = getPurchaseUnitPrice(totalPrice, data.quantity);
 
-  // Merge only when name, type and whole-JPY unit buy price are all identical.
-  // Any different name, type, or unit price remains a separate inventory lot.
-  const matchingNameAndTypeProducts = await db.select().from(products)
-    .where(and(eq(products.userId, userId), eq(products.name, normalizedProductName), eq(products.type, data.productType as any)))
-    .limit(100).catch((e: any) => {
-      console.error("[createPurchase] match query failed", e?.cause ?? e);
-      throw new Error(`Không đọc được kho: ${e?.cause?.message || e?.message || String(e)}`);
-    });
-  const matchingLot = findMatchingPurchaseInventoryLot(matchingNameAndTypeProducts, data.productType, unitPrice);
+    // Merge only when name, type and whole-JPY unit buy price are all identical.
+    // Any different name, type, or unit price remains a separate inventory lot.
+    const matchingNameAndTypeProducts = await db.select().from(products)
+      .where(and(eq(products.userId, userId), eq(products.name, normalizedProductName), eq(products.type, data.productType as any)))
+      .limit(100).catch((e: any) => {
+        console.error("[createPurchase] match query failed", e?.cause ?? e);
+        throw new Error(`Không đọc được kho: ${e?.cause?.message || e?.message || String(e)}`);
+      });
+    const matchingLot = findMatchingPurchaseInventoryLot(matchingNameAndTypeProducts, data.productType, unitPrice);
 
-  let productId: number;
-  if (matchingLot) {
-    productId = matchingLot.id;
-    const nextQuantity = (matchingLot.quantity || 0) + data.quantity;
-    await db.update(products).set({ quantity: nextQuantity, status: "in_stock" })
-      .where(and(eq(products.id, productId), eq(products.userId, userId)));
-  } else {
-    const result = await db.insert(products).values({
+    let productId: number;
+    if (matchingLot) {
+      productId = matchingLot.id;
+      const nextQuantity = (matchingLot.quantity || 0) + data.quantity;
+      await db.update(products).set({ quantity: nextQuantity, status: "in_stock" })
+        .where(and(eq(products.id, productId), eq(products.userId, userId)));
+    } else {
+      const result = await db.insert(products).values({
+        userId,
+        name: normalizedProductName,
+        type: data.productType as any,
+        series: data.series || "Pokemon",
+        quantity: data.quantity,
+        buyPrice: String(unitPrice),
+        status: "in_stock",
+      });
+      productId = result[0].insertId;
+    }
+
+    // Create purchase record
+    const purchaseResult = await db.insert(purchases).values({
       userId,
-      name: normalizedProductName,
-      type: data.productType as any,
-      series: data.series || "Pokemon",
-      quantity: data.quantity,
-      buyPrice: String(unitPrice),
-      status: "in_stock",
-    });
-    productId = result[0].insertId;
-  }
-
-  // Create purchase record
-  const purchaseResult = await db.insert(purchases).values({
-    userId,
-    productId,
-    shop: data.shop || null,
-    purchaseType: (data.purchaseType as any) || "mua_le",
-    quantity: data.quantity,
-    price: String(unitPrice),
-    totalPrice: String(totalPrice),
-    note: data.note || null,
-    status: "received",
-  });
-
-  await db.insert(activityLogs).values({
-    userId,
-    action: "purchase_created",
-    description: `Mua ${data.quantity}x ${normalizedProductName} - ¥${totalPrice.toLocaleString()}`,
-    entityType: "purchase",
-    entityId: purchaseResult[0].insertId,
-    ...serializeActivityChange(null, {
       productId,
-      productName: normalizedProductName,
-      quantity: data.quantity,
-      totalPrice,
       shop: data.shop || null,
+      purchaseType: (data.purchaseType as any) || "mua_le",
+      quantity: data.quantity,
+      price: String(unitPrice),
+      totalPrice: String(totalPrice),
       note: data.note || null,
-    }),
-  });
+      status: "received",
+    });
 
-  return { productId, purchaseId: purchaseResult[0].insertId };
+    await db.insert(activityLogs).values({
+      userId,
+      action: "purchase_created",
+      description: `Mua ${data.quantity}x ${normalizedProductName} - ¥${totalPrice.toLocaleString()}`,
+      entityType: "purchase",
+      entityId: purchaseResult[0].insertId,
+      ...serializeActivityChange(null, {
+        productId,
+        productName: normalizedProductName,
+        quantity: data.quantity,
+        totalPrice,
+        shop: data.shop || null,
+        note: data.note || null,
+      }),
+    });
+
+    return { productId, purchaseId: purchaseResult[0].insertId };
+  });
 }
 
 // ========== UPDATE PURCHASE ==========
@@ -1190,133 +1216,141 @@ export async function createPurchase(userId: number, data: {
 export async function updatePurchase(userId: number, data: {
   purchaseId: number; quantity?: number; price?: number; shop?: string; note?: string; // price = TOTAL lot price
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
 
-  // Get existing purchase
-  const [purchase] = await db.select().from(purchases)
-    .where(and(eq(purchases.id, data.purchaseId), eq(purchases.userId, userId)))
-    .limit(1);
-  if (!purchase) throw new Error("Giao dịch mua không tồn tại");
+    // Get existing purchase
+    const [purchase] = await db.select().from(purchases)
+      .where(and(eq(purchases.id, data.purchaseId), eq(purchases.userId, userId)))
+      .limit(1);
+    if (!purchase) throw new Error("Giao dịch mua không tồn tại");
 
-  // Get associated product
-  const product = await getProductById(purchase.productId);
-  if (!product) throw new Error("Sản phẩm không tồn tại");
+    // Get associated product
+    const product = await getProductById(purchase.productId);
+    if (!product) throw new Error("Sản phẩm không tồn tại");
 
-  const oldQty = purchase.quantity;
-  const oldTotalPrice = Number(purchase.totalPrice || 0);
-  const newQty = data.quantity ?? oldQty;
-  // price param is TOTAL lot price; if not provided, use existing totalPrice
-  const newTotalPrice = data.price ?? oldTotalPrice;
-  const newUnitPrice = newQty > 0 ? newTotalPrice / newQty : newTotalPrice;
+    const oldQty = purchase.quantity;
+    const oldTotalPrice = Number(purchase.totalPrice || 0);
+    const newQty = data.quantity ?? oldQty;
+    // price param is TOTAL lot price; if not provided, use existing totalPrice
+    const newTotalPrice = data.price ?? oldTotalPrice;
+    const newUnitPrice = newQty > 0 ? newTotalPrice / newQty : newTotalPrice;
 
-  // Step 1: Reverse old purchase effect on product quantity
-  const currentProductQty = product.quantity || 0;
-  const qtyAfterReverse = currentProductQty - oldQty;
+    // Step 1: Reverse old purchase effect on product quantity
+    const currentProductQty = product.quantity || 0;
+    const qtyAfterReverse = currentProductQty - oldQty;
 
-  // Step 2: Apply new purchase quantity
-  const qtyAfterApply = qtyAfterReverse + newQty;
+    // Step 2: Apply new purchase quantity
+    const qtyAfterApply = qtyAfterReverse + newQty;
+    if (qtyAfterApply < (product.damagedQuantity || 0)) throw new Error("Số lượng mua mới không đủ cho hàng đã bán hoặc hỏng.");
 
-  // A purchase owns its separate inventory lot, so preserve its actual unit
-  // price rather than calculating an average with another purchase.
-  await db.update(products).set({
-    quantity: qtyAfterApply,
-    buyPrice: String(Math.round(newUnitPrice)),
-    status: qtyAfterApply > 0 ? "in_stock" : "sold",
-  }).where(eq(products.id, purchase.productId));
+    // A purchase owns its separate inventory lot, so preserve its actual unit
+    // price rather than calculating an average with another purchase.
+    await db.update(products).set({
+      quantity: qtyAfterApply,
+      buyPrice: String(Math.round(newUnitPrice)),
+      status: qtyAfterApply > 0 ? "in_stock" : "sold",
+    }).where(eq(products.id, purchase.productId));
 
-  // Update purchase record
-  await db.update(purchases).set({
-    quantity: newQty,
-    price: String(Math.round(newUnitPrice)),
-    totalPrice: String(newTotalPrice),
-    shop: data.shop !== undefined ? (data.shop || null) : purchase.shop,
-    note: data.note !== undefined ? (data.note || null) : purchase.note,
-  }).where(eq(purchases.id, data.purchaseId));
+    // Update purchase record
+    await db.update(purchases).set({
+      quantity: newQty,
+      price: String(Math.round(newUnitPrice)),
+      totalPrice: String(newTotalPrice),
+      shop: data.shop !== undefined ? (data.shop || null) : purchase.shop,
+      note: data.note !== undefined ? (data.note || null) : purchase.note,
+    }).where(eq(purchases.id, data.purchaseId));
 
-  await db.insert(activityLogs).values({
-    userId,
-    action: "purchase_updated",
-    description: `Sửa giao dịch mua #${data.purchaseId}: ${product.name}`,
-    entityType: "purchase",
-    entityId: data.purchaseId,
-    ...serializeActivityChange(
-      { productId: purchase.productId, quantity: oldQty, totalPrice: oldTotalPrice, shop: purchase.shop, note: purchase.note },
-      { productId: purchase.productId, quantity: newQty, totalPrice: newTotalPrice, shop: data.shop !== undefined ? data.shop || null : purchase.shop, note: data.note !== undefined ? data.note || null : purchase.note },
-    ),
+    await db.insert(activityLogs).values({
+      userId,
+      action: "purchase_updated",
+      description: `Sửa giao dịch mua #${data.purchaseId}: ${product.name}`,
+      entityType: "purchase",
+      entityId: data.purchaseId,
+      ...serializeActivityChange(
+        { productId: purchase.productId, quantity: oldQty, totalPrice: oldTotalPrice, shop: purchase.shop, note: purchase.note },
+        { productId: purchase.productId, quantity: newQty, totalPrice: newTotalPrice, shop: data.shop !== undefined ? data.shop || null : purchase.shop, note: data.note !== undefined ? data.note || null : purchase.note },
+      ),
+    });
+
+    return { success: true };
   });
-
-  return { success: true };
 }
 
 // ========== DELETE PURCHASE ==========
 
 export async function deletePurchase(userId: number, purchaseId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
 
-  // Get existing purchase
-  const [purchase] = await db.select().from(purchases)
-    .where(and(eq(purchases.id, purchaseId), eq(purchases.userId, userId)))
-    .limit(1);
-  if (!purchase) throw new Error("Giao dịch mua không tồn tại");
+    // Get existing purchase
+    const [purchase] = await db.select().from(purchases)
+      .where(and(eq(purchases.id, purchaseId), eq(purchases.userId, userId)))
+      .limit(1);
+    if (!purchase) throw new Error("Giao dịch mua không tồn tại");
 
-  // Get product
-  const product = await getProductById(purchase.productId);
-  if (!product) throw new Error("Sản phẩm không tồn tại");
+    // Get product
+    const product = await getProductById(purchase.productId);
+    if (!product) throw new Error("Sản phẩm không tồn tại");
 
-  // A sale for the same product does not automatically block deleting one mistaken purchase.
-  // It is safe exactly when enough quantity remains after removing that purchase.
-  const newQty = (product.quantity || 0) - purchase.quantity;
-  if (newQty < 0) {
-    throw new Error(`Không thể xóa giao dịch mua này vì tồn kho hiện chỉ còn ${product.quantity || 0} sản phẩm, thấp hơn ${purchase.quantity} sản phẩm của giao dịch cần xóa.`);
-  }
-
-  // Check if this is the only purchase for this product
-  const allPurchasesForProduct = await db.select().from(purchases)
-    .where(and(eq(purchases.productId, purchase.productId), eq(purchases.userId, userId)));
-  const productDeleted = allPurchasesForProduct.length <= 1;
-  const trash = await createTrashItem(userId, {
-    entityType: "purchase",
-    entityId: purchaseId,
-    title: `Mua: ${product.name}`,
-    snapshot: { purchase, product, productDeleted },
-  });
-
-  if (productDeleted) {
-    // This is the only purchase - delete the product entirely
-    await db.delete(purchases).where(eq(purchases.id, purchaseId));
-    await db.delete(products).where(eq(products.id, purchase.productId));
-  } else {
-    // Other purchases exist - just reduce quantity and recalculate avg price
-    let totalCostOther = 0;
-    let totalQtyOther = 0;
-    for (const p of allPurchasesForProduct) {
-      if (p.id === purchaseId) continue;
-      totalCostOther += Number(p.totalPrice || 0);
-      totalQtyOther += p.quantity;
+    // A sale for the same product does not automatically block deleting one mistaken purchase.
+    // It is safe exactly when enough quantity remains after removing that purchase.
+    const newQty = (product.quantity || 0) - purchase.quantity;
+    if (newQty < (product.damagedQuantity || 0)) {
+      throw new Error(`Không thể xóa giao dịch mua này vì tồn kho hiện chỉ còn ${product.quantity || 0} sản phẩm, thấp hơn ${purchase.quantity} sản phẩm của giao dịch cần xóa.`);
     }
-    const newAvgPrice = totalQtyOther > 0 ? Math.round(totalCostOther / totalQtyOther) : 0;
 
-    await db.update(products).set({
-      quantity: newQty,
-      buyPrice: String(newAvgPrice),
-      status: newQty > 0 ? "in_stock" : "sold",
-    }).where(eq(products.id, purchase.productId));
+    // Check if this is the only purchase for this product
+    const allPurchasesForProduct = await db.select().from(purchases)
+      .where(and(eq(purchases.productId, purchase.productId), eq(purchases.userId, userId)));
+    const lastPurchase = allPurchasesForProduct.length <= 1;
+    const hasSales = lastPurchase && newQty === 0 && (await db.select({ id: sales.id }).from(sales)
+      .where(and(eq(sales.userId, userId), eq(sales.productId, purchase.productId))).limit(1)).length > 0;
+    const productDeleted = lastPurchase && newQty === 0 && !hasSales;
+    const trash = await createTrashItem(userId, {
+      entityType: "purchase",
+      entityId: purchaseId,
+      title: `Mua: ${product.name}`,
+      snapshot: { purchase, product, productDeleted },
+    });
 
-    await db.delete(purchases).where(eq(purchases.id, purchaseId));
-  }
+    if (productDeleted) {
+      // This is the only purchase - delete the product entirely
+      await db.delete(purchases).where(eq(purchases.id, purchaseId));
+      await db.delete(products).where(eq(products.id, purchase.productId));
+    } else {
+      // Other purchases exist - just reduce quantity and recalculate avg price
+      let totalCostOther = 0;
+      let totalQtyOther = 0;
+      for (const p of allPurchasesForProduct) {
+        if (p.id === purchaseId) continue;
+        totalCostOther += Number(p.totalPrice || 0);
+        totalQtyOther += p.quantity;
+      }
+      const newAvgPrice = totalQtyOther > 0 ? Math.round(totalCostOther / totalQtyOther) : Number(product.buyPrice || 0);
 
-  await db.insert(activityLogs).values({
-    userId,
-    action: "purchase_deleted",
-    description: `Xóa giao dịch mua #${purchaseId}: ${product.name}`,
-    entityType: "purchase",
-    entityId: purchaseId,
-    ...serializeActivityChange(purchase, null),
+      await db.update(products).set({
+        quantity: newQty,
+        buyPrice: String(newAvgPrice),
+        status: newQty > 0 ? "in_stock" : "sold",
+      }).where(eq(products.id, purchase.productId));
+
+      await db.delete(purchases).where(eq(purchases.id, purchaseId));
+    }
+
+    await db.insert(activityLogs).values({
+      userId,
+      action: "purchase_deleted",
+      description: `Xóa giao dịch mua #${purchaseId}: ${product.name}`,
+      entityType: "purchase",
+      entityId: purchaseId,
+      ...serializeActivityChange(purchase, null),
+    });
+
+    return { success: true, trashId: trash.id };
   });
-
-  return { success: true, trashId: trash.id };
 }
 
 // ========== UPDATE SALE ==========
@@ -1324,143 +1358,148 @@ export async function deletePurchase(userId: number, purchaseId: number) {
 export async function updateSale(userId: number, data: {
   saleId: number; quantity?: number; salePrice?: number; note?: string; // salePrice = TOTAL sale price for the lot
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
 
-  // Get existing sale
-  const [sale] = await db.select().from(sales)
-    .where(and(eq(sales.id, data.saleId), eq(sales.userId, userId)))
-    .limit(1);
-  if (!sale) throw new Error("Giao dịch bán không tồn tại");
+    // Get existing sale
+    const [sale] = await db.select().from(sales)
+      .where(and(eq(sales.id, data.saleId), eq(sales.userId, userId)))
+      .limit(1);
+    if (!sale) throw new Error("Giao dịch bán không tồn tại");
 
-  // Get product
-  const product = await getProductById(sale.productId);
-  if (!product) throw new Error("Sản phẩm không tồn tại");
+    // Get product
+    const product = await getProductById(sale.productId);
+    if (!product) throw new Error("Sản phẩm không tồn tại");
 
-  const oldQty = sale.quantity;
-  const newQty = data.quantity ?? oldQty;
-  // salePrice is TOTAL lot price; if not provided, use existing totalRevenue
-  const newTotalSalePrice = data.salePrice ?? Number(sale.totalRevenue);
-
-
-
+    const oldQty = sale.quantity;
+    const newQty = data.quantity ?? oldQty;
+    // salePrice is TOTAL lot price; if not provided, use existing totalRevenue
+    const newTotalSalePrice = data.salePrice ?? Number(sale.totalRevenue);
 
 
-  // Step 1: Restore old quantity back to product (reverse old sale)
-  const restoredQty = (product.quantity || 0) + oldQty;
 
-  // Step 2: Check if new quantity is available
-  const isDamaged = sale.note?.startsWith('[HÀNG HỎNG]') || false;
-  if (isDamaged) {
-    const availableDamaged = (product.damagedQuantity || 0) + oldQty;
-    if (availableDamaged < newQty) throw new Error("Số lượng hàng hỏng không đủ");
-  } else {
-    const availableGood = restoredQty - (product.damagedQuantity || 0);
-    if (availableGood < newQty) throw new Error("Số lượng hàng tốt không đủ");
-  }
 
-  // Step 3: Apply new quantity deduction
-  const finalQty = restoredQty - newQty;
 
-  // Step 4: Recalculate profit (salePrice is total for the lot)
-  const totalRevenue = newTotalSalePrice;
-  const newUnitSalePrice = newQty > 0 ? newTotalSalePrice / newQty : newTotalSalePrice;
-  const totalCost = Number(sale.fee || 0) + Number(sale.shippingFee || 0) + Number(sale.otherCost || 0);
-  const costBasis = Number(product.buyPrice) * newQty;
-  const profit = totalRevenue - totalCost - costBasis;
+    // Step 1: Restore old quantity back to product (reverse old sale)
+    const restoredQty = (product.quantity || 0) + oldQty;
 
-  // Update product quantity
-  if (isDamaged) {
-    const newDamagedQty = (product.damagedQuantity || 0) + oldQty - newQty;
-    await db.update(products).set({
-      quantity: finalQty,
-      damagedQuantity: newDamagedQty,
-      status: finalQty <= 0 ? "sold" : "in_stock",
-    }).where(eq(products.id, sale.productId));
-  } else {
-    await db.update(products).set({
-      quantity: finalQty,
-      status: finalQty <= 0 ? "sold" : "in_stock",
-    }).where(eq(products.id, sale.productId));
-  }
+    // Step 2: Check if new quantity is available
+    const isDamaged = sale.isDamaged == null ? Boolean(sale.note?.startsWith('[HÀNG HỎNG]')) : Boolean(sale.isDamaged);
+    if (isDamaged) {
+      const availableDamaged = (product.damagedQuantity || 0) + oldQty;
+      if (availableDamaged < newQty) throw new Error("Số lượng hàng hỏng không đủ");
+    } else {
+      const availableGood = restoredQty - (product.damagedQuantity || 0);
+      if (availableGood < newQty) throw new Error("Số lượng hàng tốt không đủ");
+    }
 
-  // Update sale record
-  await db.update(sales).set({
-    quantity: newQty,
-    salePrice: String(Math.round(newUnitSalePrice)),
-    totalRevenue: String(totalRevenue),
-    profit: String(profit),
-    note: data.note !== undefined ? (data.note || null) : sale.note,
-  }).where(eq(sales.id, data.saleId));
+    // Step 3: Apply new quantity deduction
+    const finalQty = restoredQty - newQty;
 
-  await db.insert(activityLogs).values({
-    userId,
-    action: "sale_updated",
-    description: `Sửa giao dịch bán #${data.saleId}: ${product.name} - Lợi nhuận mới: ¥${profit.toLocaleString()}`,
-    entityType: "sale",
-    entityId: data.saleId,
-    ...serializeActivityChange(
-      { productId: sale.productId, quantity: oldQty, totalRevenue: sale.totalRevenue, note: sale.note, profit: sale.profit },
-      { productId: sale.productId, quantity: newQty, totalRevenue, note: data.note !== undefined ? data.note || null : sale.note, profit },
-    ),
+    // Step 4: Recalculate profit (salePrice is total for the lot)
+    const totalRevenue = newTotalSalePrice;
+    const newUnitSalePrice = newQty > 0 ? newTotalSalePrice / newQty : newTotalSalePrice;
+    const totalCost = Number(sale.fee || 0) + Number(sale.shippingFee || 0) + Number(sale.otherCost || 0);
+    const costBasis = Number(product.buyPrice) * newQty;
+    const profit = totalRevenue - totalCost - costBasis;
+
+    // Update product quantity
+    if (isDamaged) {
+      const newDamagedQty = (product.damagedQuantity || 0) + oldQty - newQty;
+      await db.update(products).set({
+        quantity: finalQty,
+        damagedQuantity: newDamagedQty,
+        status: finalQty <= 0 ? "sold" : "in_stock",
+      }).where(eq(products.id, sale.productId));
+    } else {
+      await db.update(products).set({
+        quantity: finalQty,
+        status: finalQty <= 0 ? "sold" : "in_stock",
+      }).where(eq(products.id, sale.productId));
+    }
+
+    // Update sale record
+    await db.update(sales).set({
+      isDamaged: Number(isDamaged),
+      quantity: newQty,
+      salePrice: String(Math.round(newUnitSalePrice)),
+      totalRevenue: String(totalRevenue),
+      profit: String(profit),
+      note: data.note !== undefined ? (data.note || null) : sale.note,
+    }).where(eq(sales.id, data.saleId));
+
+    await db.insert(activityLogs).values({
+      userId,
+      action: "sale_updated",
+      description: `Sửa giao dịch bán #${data.saleId}: ${product.name} - Lợi nhuận mới: ¥${profit.toLocaleString()}`,
+      entityType: "sale",
+      entityId: data.saleId,
+      ...serializeActivityChange(
+        { productId: sale.productId, quantity: oldQty, totalRevenue: sale.totalRevenue, note: sale.note, profit: sale.profit },
+        { productId: sale.productId, quantity: newQty, totalRevenue, note: data.note !== undefined ? data.note || null : sale.note, profit },
+      ),
+    });
+
+    return { success: true, profit };
   });
-
-  return { success: true, profit };
 }
 
 // ========== DELETE SALE ==========
 
 export async function deleteSale(userId: number, saleId: number) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
 
-  // Get existing sale
-  const [sale] = await db.select().from(sales)
-    .where(and(eq(sales.id, saleId), eq(sales.userId, userId)))
-    .limit(1);
-  if (!sale) throw new Error("Giao dịch bán không tồn tại");
+    // Get existing sale
+    const [sale] = await db.select().from(sales)
+      .where(and(eq(sales.id, saleId), eq(sales.userId, userId)))
+      .limit(1);
+    if (!sale) throw new Error("Giao dịch bán không tồn tại");
 
-  // Get product
-  const product = await getProductById(sale.productId);
-  if (!product) throw new Error("Sản phẩm không tồn tại");
-  const trash = await createTrashItem(userId, {
-    entityType: "sale",
-    entityId: saleId,
-    title: `Bán: ${product.name}`,
-    snapshot: { sale, product },
+    // Get product
+    const product = await getProductById(sale.productId);
+    if (!product) throw new Error("Sản phẩm không tồn tại");
+    const trash = await createTrashItem(userId, {
+      entityType: "sale",
+      entityId: saleId,
+      title: `Bán: ${product.name}`,
+      snapshot: { sale, product },
+    });
+
+    // Restore quantity back to product
+    const restoredQty = (product.quantity || 0) + sale.quantity;
+    const isDamaged = sale.isDamaged == null ? Boolean(sale.note?.startsWith('[HÀNG HỎNG]')) : Boolean(sale.isDamaged);
+
+    if (isDamaged) {
+      const restoredDamagedQty = (product.damagedQuantity || 0) + sale.quantity;
+      await db.update(products).set({
+        quantity: restoredQty,
+        damagedQuantity: restoredDamagedQty,
+        status: "in_stock",
+      }).where(eq(products.id, sale.productId));
+    } else {
+      await db.update(products).set({
+        quantity: restoredQty,
+        status: "in_stock",
+      }).where(eq(products.id, sale.productId));
+    }
+
+    // Delete sale record
+    await db.delete(sales).where(eq(sales.id, saleId));
+
+    await db.insert(activityLogs).values({
+      userId,
+      action: "sale_deleted",
+      description: `Xóa giao dịch bán #${saleId}: ${product.name} - Hoàn lại ${sale.quantity} sản phẩm`,
+      entityType: "sale",
+      entityId: saleId,
+      ...serializeActivityChange(sale, null),
+    });
+
+    return { success: true, trashId: trash.id };
   });
-
-  // Restore quantity back to product
-  const restoredQty = (product.quantity || 0) + sale.quantity;
-  const isDamaged = sale.note?.startsWith('[HÀNG HỎNG]') || false;
-
-  if (isDamaged) {
-    const restoredDamagedQty = (product.damagedQuantity || 0) + sale.quantity;
-    await db.update(products).set({
-      quantity: restoredQty,
-      damagedQuantity: restoredDamagedQty,
-      status: "in_stock",
-    }).where(eq(products.id, sale.productId));
-  } else {
-    await db.update(products).set({
-      quantity: restoredQty,
-      status: "in_stock",
-    }).where(eq(products.id, sale.productId));
-  }
-
-  // Delete sale record
-  await db.delete(sales).where(eq(sales.id, saleId));
-
-  await db.insert(activityLogs).values({
-    userId,
-    action: "sale_deleted",
-    description: `Xóa giao dịch bán #${saleId}: ${product.name} - Hoàn lại ${sale.quantity} sản phẩm`,
-    entityType: "sale",
-    entityId: saleId,
-    ...serializeActivityChange(sale, null),
-  });
-
-  return { success: true, trashId: trash.id };
 }
 
 // ========== SALES ==========
@@ -1475,6 +1514,8 @@ export async function listSales(userId: number, opts?: { search?: string }) {
     salePrice: sales.salePrice,
     totalRevenue: sales.totalRevenue,
     platform: sales.platform,
+    isDamaged: sales.isDamaged,
+    saleLocation: sales.saleLocation,
     fee: sales.fee,
     shippingFee: sales.shippingFee,
     otherCost: sales.otherCost,
@@ -1496,82 +1537,92 @@ export async function listSales(userId: number, opts?: { search?: string }) {
 }
 
 export async function createSale(userId: number, data: {
-  productId: number; quantity: number; salePrice: number; isDamaged?: boolean; // salePrice = TOTAL sale price for the lot
+  productId: number; quantity: number; salePrice: number; isDamaged?: boolean; draftId?: string; // salePrice = TOTAL sale price for the lot
   platform?: string; saleLocation?: string | null; fee?: number; shippingFee?: number; otherCost?: number; note?: string;
 }) {
-  const db = await getDb();
-  if (!db) throw new Error("Database not available");
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
 
-  // Get product info for profit calculation
-  const product = await getProductById(data.productId);
-  if (!product || product.userId !== userId) throw new Error("Product not found");
+    if (data.draftId) {
+      const [receipt] = await db.select().from(offlineSaleReceipts)
+        .where(and(eq(offlineSaleReceipts.userId, userId), eq(offlineSaleReceipts.draftId, data.draftId))).limit(1);
+      if (receipt) return { profit: Number(receipt.profit) };
+    }
 
-  // Validate quantity based on whether selling damaged or good stock
-  if (data.isDamaged) {
-    const availableDamaged = product.damagedQuantity || 0;
-    if (availableDamaged < data.quantity) throw new Error("Số lượng hàng hỏng không đủ");
-  } else {
-    const availableGood = (product.quantity || 0) - (product.damagedQuantity || 0);
-    if (availableGood < data.quantity) throw new Error("Số lượng hàng tốt không đủ");
-  }
+    // Get product info for profit calculation
+    const product = await getProductById(data.productId);
+    if (!product || product.userId !== userId) throw new Error("Product not found");
 
-  // salePrice is TOTAL sale price for the lot (not per-unit)
-  const totalRevenue = data.salePrice;
-  const unitSalePrice = data.quantity > 0 ? data.salePrice / data.quantity : data.salePrice;
-  const totalCost = (data.fee || 0) + (data.shippingFee || 0) + (data.otherCost || 0);
-  const costBasis = Number(product.buyPrice) * data.quantity;
-  const profit = totalRevenue - totalCost - costBasis;
+    // Validate quantity based on whether selling damaged or good stock
+    if (data.isDamaged) {
+      const availableDamaged = product.damagedQuantity || 0;
+      if (availableDamaged < data.quantity) throw new Error("Số lượng hàng hỏng không đủ");
+    } else {
+      const availableGood = (product.quantity || 0) - (product.damagedQuantity || 0);
+      if (availableGood < data.quantity) throw new Error("Số lượng hàng tốt không đủ");
+    }
 
-  // Create sale record
-  const saleResult = await db.insert(sales).values({
-    userId,
-    productId: data.productId,
-    quantity: data.quantity,
-    salePrice: String(Math.round(unitSalePrice)),
-    totalRevenue: String(totalRevenue),
-    platform: (data.platform as any) || "snkrdunk",
-    saleLocation: data.saleLocation?.trim() || null,
-    fee: String(data.fee || 0),
-    shippingFee: String(data.shippingFee || 0),
-    otherCost: String(data.otherCost || 0),
-    profit: String(profit),
-    note: data.isDamaged ? `[HÀNG HỎNG] ${data.note || ''}`.trim() : (data.note || null),
-  });
+    // salePrice is TOTAL sale price for the lot (not per-unit)
+    const totalRevenue = data.salePrice;
+    const unitSalePrice = data.quantity > 0 ? data.salePrice / data.quantity : data.salePrice;
+    const totalCost = (data.fee || 0) + (data.shippingFee || 0) + (data.otherCost || 0);
+    const costBasis = Number(product.buyPrice) * data.quantity;
+    const profit = totalRevenue - totalCost - costBasis;
 
-  // Update product quantity and damagedQuantity
-  const newQty = product.quantity - data.quantity;
-  if (data.isDamaged) {
-    const newDamagedQty = (product.damagedQuantity || 0) - data.quantity;
-    await db.update(products).set({
-      quantity: newQty,
-      damagedQuantity: newDamagedQty,
-      status: newQty <= 0 ? "sold" : "in_stock",
-    }).where(eq(products.id, data.productId));
-  } else {
-    await db.update(products).set({
-      quantity: newQty,
-      status: newQty <= 0 ? "sold" : "in_stock",
-    }).where(eq(products.id, data.productId));
-  }
-
-  await db.insert(activityLogs).values({
-    userId,
-    action: "sale_created",
-    description: `Bán ${data.quantity}x ${product.name}${data.isDamaged ? ' (hàng hỏng)' : ''} - Lợi nhuận: ¥${profit.toLocaleString()}`,
-    entityType: "sale",
-    entityId: saleResult[0].insertId,
-    ...serializeActivityChange(null, {
+    // Create sale record
+    const saleResult = await db.insert(sales).values({
+      userId,
       productId: data.productId,
-      productName: product.name,
       quantity: data.quantity,
-      totalRevenue,
-      profit,
-      platform: data.platform || "snkrdunk",
-      note: data.note || null,
-    }),
-  });
+      salePrice: String(Math.round(unitSalePrice)),
+      totalRevenue: String(totalRevenue),
+      platform: (data.platform as any) || "snkrdunk",
+      saleLocation: data.saleLocation?.trim() || null,
+      fee: String(data.fee || 0),
+      shippingFee: String(data.shippingFee || 0),
+      otherCost: String(data.otherCost || 0),
+      profit: String(profit),
+      isDamaged: data.isDamaged ? 1 : 0,
+      note: data.isDamaged ? `[HÀNG HỎNG] ${data.note || ''}`.trim() : (data.note || null),
+    });
 
-  return { profit };
+    // Update product quantity and damagedQuantity
+    const newQty = product.quantity - data.quantity;
+    if (data.isDamaged) {
+      const newDamagedQty = (product.damagedQuantity || 0) - data.quantity;
+      await db.update(products).set({
+        quantity: newQty,
+        damagedQuantity: newDamagedQty,
+        status: newQty <= 0 ? "sold" : "in_stock",
+      }).where(eq(products.id, data.productId));
+    } else {
+      await db.update(products).set({
+        quantity: newQty,
+        status: newQty <= 0 ? "sold" : "in_stock",
+      }).where(eq(products.id, data.productId));
+    }
+
+    await db.insert(activityLogs).values({
+      userId,
+      action: "sale_created",
+      description: `Bán ${data.quantity}x ${product.name}${data.isDamaged ? ' (hàng hỏng)' : ''} - Lợi nhuận: ¥${profit.toLocaleString()}`,
+      entityType: "sale",
+      entityId: saleResult[0].insertId,
+      ...serializeActivityChange(null, {
+        productId: data.productId,
+        productName: product.name,
+        quantity: data.quantity,
+        totalRevenue,
+        profit,
+        platform: data.platform || "snkrdunk",
+        note: data.note || null,
+      }),
+    });
+
+    if (data.draftId) await db.insert(offlineSaleReceipts).values({ userId, draftId: data.draftId, profit: String(profit) });
+    return { profit };
+  });
 }
 
 // ========== DASHBOARD ==========

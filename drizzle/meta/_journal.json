@@ -330,6 +330,13 @@
       "when": 1792897166321,
       "tag": "0046_push_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "5",
+      "when": 1796168022255,
+      "tag": "0047_ledger_integrity",
+      "breakpoints": true
     }
   ]
 }

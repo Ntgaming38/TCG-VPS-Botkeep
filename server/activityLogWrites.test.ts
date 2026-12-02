@@ -1,3 +1,4 @@
+import { users } from "../drizzle/schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -18,9 +19,10 @@ function mockSelectResult() {
 }
 
 state.db = {
+  transaction: (work: (db: unknown) => Promise<unknown>) => work(state.db),
   select: vi.fn(() => ({
-    from: vi.fn(() => ({
-      where: vi.fn(() => mockSelectResult()),
+    from: vi.fn((table) => ({
+      where: vi.fn(() => table === users ? { for: async () => [{ id: 1 }] } : mockSelectResult()),
     })),
   })),
   insert: vi.fn(() => ({
@@ -212,5 +214,29 @@ describe("activity log writes", () => {
     expect(page.items).toEqual(rows.slice(0, 10));
     expect(page.nextCursor).toEqual({ id: rows[9].id, createdAt: rows[9].createdAt });
     expect(page.totalCount).toBe(11);
+  });
+});
+
+describe("bảo toàn kho khi sửa hoặc gửi lại giao dịch", () => {
+  beforeEach(() => {
+    process.env.DATABASE_URL = "mysql://mock";
+    state.insertValues = [];
+    state.updateValues = [];
+  });
+  it("không cho giảm giao dịch mua thấp hơn hàng đã bán hoặc hỏng", async () => {
+    state.selectResponses = [[{ ...purchase, quantity: 5 }], [{ ...product, quantity: 2, damagedQuantity: 1 }]];
+    await expect(updatePurchase(1, { purchaseId: purchase.id, quantity: 2 })).rejects.toThrow();
+    expect(state.updateValues).toEqual([]);
+  });
+  it("trả kết quả cũ khi bản nháp đã được ghi", async () => {
+    state.selectResponses = [[{ profit: "500" }]];
+    await expect(createSale(1, { productId: 8, quantity: 1, salePrice: 1200, draftId: "draft-1" })).resolves.toEqual({ profit: 500 });
+    expect(state.insertValues).toEqual([]);
+    expect(state.updateValues).toEqual([]);
+  });
+  it("giữ cờ hàng hỏng khi sửa ghi chú của đơn cũ", async () => {
+    state.selectResponses = [[{ ...sale, isDamaged: null, note: "[HÀNG HỎNG] cũ" }], [product]];
+    await updateSale(1, { saleId: sale.id, note: "đã giao" });
+    expect(state.updateValues).toContainEqual(expect.objectContaining({ isDamaged: 1, note: "đã giao" }));
   });
 });

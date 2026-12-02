@@ -1,18 +1,21 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import { chyusenEntries, chyusenNotifications, chyusenSources, products, purchases, sales, trashItems } from "../drizzle/schema";
+import { chyusenEntries, chyusenNotifications, chyusenSources, products, purchases, sales, trashItems, users } from "../drizzle/schema";
 import { getDb } from "./db";
 import { getTrashSnapshotId, parseTrashSnapshot, type TrashSnapshot } from "./trashSnapshot";
 
 type Database = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-async function updateProduct(db: Transaction, userId: number, snapshot: Extract<TrashSnapshot, { type: "product" }>["data"]["product"]) {
-  const { id, ...product } = snapshot;
+async function adjustStock(db: Transaction, userId: number, id: number, delta: number, damagedDelta = 0) {
   const predicate = and(eq(products.id, id), eq(products.userId, userId));
-  const [existing] = await db.select({ id: products.id }).from(products).where(predicate).for("update").limit(1);
-  if (!existing) throw new Error("Sản phẩm liên quan không tồn tại trong tài khoản này.");
-  await db.update(products).set(product).where(predicate);
-  return existing.id;
+  const [current] = await db.select().from(products).where(predicate).for("update").limit(1);
+  if (!current) throw new Error("Sản phẩm liên quan không tồn tại trong tài khoản này.");
+  const quantity = current.quantity + delta;
+  const damagedQuantity = (current.damagedQuantity ?? 0) + damagedDelta;
+  if (damagedQuantity < 0 || quantity < damagedQuantity) throw new Error("Tồn kho không đủ để khôi phục giao dịch.");
+  const status = quantity === 0 ? "sold" : current.status === "sold" ? "in_stock" : current.status;
+  await db.update(products).set({ quantity, damagedQuantity, status }).where(predicate);
+  return id;
 }
 
 async function insertProduct(db: Transaction, userId: number, { id, ...product }: Extract<TrashSnapshot, { type: "product" }>["data"]["product"]) {
@@ -34,13 +37,15 @@ async function restoreRecords(db: Transaction, userId: number, snapshot: TrashSn
       const { id, ...purchase } = snapshot.data.purchase;
       const productId = snapshot.data.productDeleted
         ? await insertProduct(db, userId, snapshot.data.product)
-        : await updateProduct(db, userId, snapshot.data.product);
+        : await adjustStock(db, userId, snapshot.data.product.id, purchase.quantity ?? 1);
       await db.insert(purchases).values({ ...purchase, userId, productId });
       break;
     }
     case "sale": {
       const { id, ...sale } = snapshot.data.sale;
-      const productId = await updateProduct(db, userId, snapshot.data.product);
+      const damaged = sale.isDamaged ?? Number(Boolean(sale.note?.startsWith("[HÀNG HỎNG]")));
+      const delta = -(sale.quantity ?? 1);
+      const productId = await adjustStock(db, userId, snapshot.data.product.id, delta, damaged ? delta : 0);
       await db.insert(sales).values({ ...sale, userId, productId });
       break;
     }
@@ -116,6 +121,7 @@ export async function restoreTrashItem(userId: number, trashId: number) {
   if (!db) throw new Error("Database not available");
 
   return db.transaction(async (tx) => {
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
     const predicate = and(eq(trashItems.id, trashId), eq(trashItems.userId, userId), isNull(trashItems.restoredAt));
     const [item] = await tx.select().from(trashItems).where(predicate).for("update").limit(1);
     if (!item) throw new Error("Mục Thùng rác không tồn tại hoặc đã được khôi phục.");

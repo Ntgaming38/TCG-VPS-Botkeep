@@ -307,7 +307,7 @@ describe("appRouter", () => {
       expect(chyusenDb.markChyusenPurchaseCreated).not.toHaveBeenCalled();
       await caller.chyusen.markPurchaseCreated({ id: 31 });
       expect(chyusenDb.markChyusenPurchaseCreated).toHaveBeenCalledWith(1, 31);
-      expect(chyusenDb.deleteChyusenEntry).toHaveBeenCalledWith(1, 31);
+      expect(chyusenDb.deleteChyusenEntry).not.toHaveBeenCalledWith(1, 31);
     });
 
     it("chuyển Chyusen Đã trượt vào Thùng rác ngay sau khi cập nhật", async () => {

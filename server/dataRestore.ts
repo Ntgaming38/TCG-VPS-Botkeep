@@ -17,7 +17,7 @@ import {
 } from "../drizzle/schema";
 import { getDb } from "./db";
 import { getTrashSnapshotId, parseTrashSnapshot } from "./trashSnapshot";
-import type { DataBackupRestorePayload } from "@shared/dataBackupRestore";
+import { canOverwriteBackup, type DataBackupRestorePayload } from "@shared/dataBackupRestore";
 import { saveReportBranding } from "./reportBranding";
 import { updateChyusenNotificationSettings } from "./chyusenDb";
 
@@ -26,7 +26,7 @@ type BackupRow = Record<string, unknown>;
 const productTypes = new Set(["card", "box", "pack", "junk_pack"]);
 const purchaseTypes = new Set(["mua_le", "coc_5", "coc_10", "coc_30"]);
 const purchaseStatuses = new Set(["paid", "received", "pending", "cancelled"]);
-const salePlatforms = new Set(["snkrdunk", "mercari", "yahoo", "shop", "offline", "other"]);
+const salePlatforms = new Set(["snkrdunk", "mercari", "yahoo", "shop", "offline", "user", "other"]);
 const productStatuses = new Set(["in_stock", "sold", "reserved", "traded", "damaged"]);
 
 function asText(value: unknown, max = 10_000) {
@@ -51,6 +51,21 @@ function asDate(value: unknown) {
   return new Date();
 }
 
+// Match all exported business fields, preserving multiplicity for same-second transactions.
+function consumeLedgerMatch(existing: BackupRow[], record: BackupRow) {
+  const index = existing.findIndex(candidate => Object.entries(record).every(([key, value]) => {
+    const current = candidate[key];
+    if (value instanceof Date) return current instanceof Date && current.getTime() === value.getTime();
+    if (key === "isDamaged") return Number(current ?? Boolean(asText(candidate.note)?.startsWith("[HÀNG HỎNG]"))) === value;
+    if (["price", "totalPrice", "salePrice", "totalRevenue", "profit", "fee", "shippingFee", "otherCost"].includes(key))
+      return asNumber(current) === asNumber(value);
+    return current === value;
+  }));
+  if (index < 0) return false;
+  existing.splice(index, 1);
+  return true;
+}
+
 function backupProduct(row: BackupRow, userId: number) {
   const type = typeof row.type === "string" && productTypes.has(row.type) ? row.type : null;
   const name = asText(row.name, 255)?.trim();
@@ -62,6 +77,10 @@ function backupProduct(row: BackupRow, userId: number) {
     userId,
     name,
     type: type as "card" | "box" | "pack" | "junk_pack",
+    imageZoom: String(asNumber(row.imageZoom, 1.12)),
+    imagePositionX: String(asNumber(row.imagePositionX)),
+    imagePositionY: String(asNumber(row.imagePositionY)),
+    ...(row.createdAt ? { createdAt: asDate(row.createdAt) } : {}),
     series: asText(row.series, 100) || "Pokemon",
     setName: asText(row.setName, 255),
     image: asText(row.image),
@@ -114,6 +133,7 @@ export async function restoreDataBackup(
   const db = await getDb();
   if (!db) throw new Error("Database not available");
 
+  if (mode === "overwrite" && !canOverwriteBackup(payload)) throw new Error("Ghi đè yêu cầu bản sao lưu toàn bộ hợp lệ.");
   return db.transaction((tx) => applyBackup(tx, userId, payload, sourceFileName, mode));
 }
 
@@ -131,15 +151,19 @@ async function applyBackup(db: Transaction, userId: number, payload: DataBackupR
   const chyusenEntryIdMap = new Map<number, number>();
   const chyusenSourceIdMap = new Map<number, number>();
 
+  const existingProducts = mode === "merge" ? await db.select({
+    id: products.id, name: products.name, type: products.type, buyPrice: products.buyPrice,
+  }).from(products).where(eq(products.userId, userId)) : [];
   for (const row of payload.inventory || []) {
     const product = backupProduct(row, userId);
     if (!product) continue;
-    const existing = await db.select({ id: products.id }).from(products).where(and(eq(products.userId, userId), eq(products.name, product.name), eq(products.type, product.type), eq(products.buyPrice, product.buyPrice))).limit(1);
-    const productId = existing[0]?.id;
-    if (productId) {
-      await db.update(products).set(product).where(and(eq(products.id, productId), eq(products.userId, userId)));
+    const matches = (item: (typeof existingProducts)[number]) =>
+      item.name === product.name && item.type === product.type && Number(item.buyPrice) === Number(product.buyPrice);
+    let index = existingProducts.findIndex(item => item.id === row.id && matches(item));
+    if (index < 0) index = existingProducts.findIndex(matches);
+    if (index >= 0) {
+      const [{ id: productId }] = existingProducts.splice(index, 1);
       if (typeof row.id === "number") productIdMap.set(row.id, productId);
-      restoredProducts += 1;
       continue;
     }
     const inserted = await db.insert(products).values(product);
@@ -148,17 +172,19 @@ async function applyBackup(db: Transaction, userId: number, payload: DataBackupR
     restoredProducts += 1;
   }
 
+  const existingPurchases = mode === "merge" ? await db.select().from(purchases).where(eq(purchases.userId, userId)) : [];
+  const existingSales = mode === "merge" ? await db.select().from(sales).where(eq(sales.userId, userId)) : [];
   for (const row of payload.purchases || []) {
     const originalProductId = asInteger(row.productId, -1);
     const productId = productIdMap.get(originalProductId);
     if (!productId) continue;
     const purchaseDate = asDate(row.purchaseDate);
-    const duplicate = await db.select({ id: purchases.id }).from(purchases).where(and(eq(purchases.userId, userId), eq(purchases.productId, productId), eq(purchases.purchaseDate, purchaseDate))).limit(1);
-    if (duplicate[0]) continue;
     const purchaseType = typeof row.purchaseType === "string" && purchaseTypes.has(row.purchaseType) ? row.purchaseType : "mua_le";
     const status = typeof row.status === "string" && purchaseStatuses.has(row.status) ? row.status : "received";
     const totalPrice = asNumber(row.totalPrice ?? row.price);
-    await db.insert(purchases).values({ userId, productId, shop: asText(row.shop, 255), purchaseType: purchaseType as "mua_le" | "coc_5" | "coc_10" | "coc_30", quantity: Math.max(1, asInteger(row.quantity, 1)), price: String(asNumber(row.price, totalPrice)), totalPrice: String(totalPrice), note: asText(row.note), status: status as "paid" | "received" | "pending" | "cancelled", purchaseDate });
+    const record = { userId, productId, shop: asText(row.shop, 255), purchaseType: purchaseType as "mua_le" | "coc_5" | "coc_10" | "coc_30", quantity: Math.max(1, asInteger(row.quantity, 1)), price: String(asNumber(row.price, totalPrice)), totalPrice: String(totalPrice), note: asText(row.note), status: status as "paid" | "received" | "pending" | "cancelled", purchaseDate, image: asText(row.image) };
+    if (consumeLedgerMatch(existingPurchases, record)) continue;
+    await db.insert(purchases).values({ ...record, ...(row.createdAt ? { createdAt: asDate(row.createdAt) } : {}) });
     restoredPurchases += 1;
   }
 
@@ -167,11 +193,11 @@ async function applyBackup(db: Transaction, userId: number, payload: DataBackupR
     const productId = productIdMap.get(originalProductId);
     if (!productId) continue;
     const saleDate = asDate(row.saleDate);
-    const duplicate = await db.select({ id: sales.id }).from(sales).where(and(eq(sales.userId, userId), eq(sales.productId, productId), eq(sales.saleDate, saleDate))).limit(1);
-    if (duplicate[0]) continue;
     const platform = typeof row.platform === "string" && salePlatforms.has(row.platform) ? row.platform : "other";
     const revenue = asNumber(row.totalRevenue ?? row.salePrice);
-    await db.insert(sales).values({ userId, productId, quantity: Math.max(1, asInteger(row.quantity, 1)), salePrice: String(asNumber(row.salePrice, revenue)), totalRevenue: String(revenue), platform: platform as "snkrdunk" | "mercari" | "yahoo" | "shop" | "offline" | "other", fee: String(asNumber(row.fee)), shippingFee: String(asNumber(row.shippingFee)), otherCost: String(asNumber(row.otherCost)), profit: String(asNumber(row.profit)), note: asText(row.note), saleDate });
+    const record = { userId, productId, quantity: Math.max(1, asInteger(row.quantity, 1)), salePrice: String(asNumber(row.salePrice, revenue)), totalRevenue: String(revenue), platform: platform as "snkrdunk" | "mercari" | "yahoo" | "shop" | "offline" | "user" | "other", fee: String(asNumber(row.fee)), shippingFee: String(asNumber(row.shippingFee)), otherCost: String(asNumber(row.otherCost)), profit: String(asNumber(row.profit)), note: asText(row.note), saleDate, image: asText(row.image), saleLocation: asText(row.saleLocation, 255), isDamaged: Number(row.isDamaged ?? Boolean(asText(row.note)?.startsWith("[HÀNG HỎNG]"))) };
+    if (consumeLedgerMatch(existingSales, record)) continue;
+    await db.insert(sales).values({ ...record, ...(row.createdAt ? { createdAt: asDate(row.createdAt) } : {}) });
     restoredSales += 1;
   }
 
@@ -335,7 +361,7 @@ async function applyBackup(db: Transaction, userId: number, payload: DataBackupR
     }
     const serializedSnapshot = JSON.stringify(snapshot.data);
     if (Buffer.byteLength(serializedSnapshot, "utf8") > 65_535) continue;
-    const existing = await db.select({ id: trashItems.id }).from(trashItems)
+    const existing = mode === "overwrite" ? [] : await db.select({ id: trashItems.id }).from(trashItems)
       .where(and(eq(trashItems.userId, userId), eq(trashItems.entityType, snapshot.type), eq(trashItems.title, title))).limit(1);
     if (existing[0]) continue;
     await db.insert(trashItems).values({
@@ -395,6 +421,14 @@ async function applyBackup(db: Transaction, userId: number, payload: DataBackupR
     });
     restoredActivityLogs += 1;
   }
+
+  if (mode === "overwrite" && (
+    restoredProducts !== payload.inventory?.length || restoredPurchases !== payload.purchases?.length ||
+    restoredSales !== payload.sales?.length || restoredTrash !== payload.trash?.length ||
+    restoredChyusen !== payload.chyusen?.entries?.length || restoredSources !== payload.chyusen?.sources?.length ||
+    restoredNotifications !== payload.chyusen?.notifications?.length || restoredShops !== payload.shops?.length ||
+    restoredSaleLocations !== payload.saleLocations?.length || restoredSnkrShop !== payload.snkrShop?.items?.length
+  )) throw new Error("Bản sao lưu chứa bản ghi không thể khôi phục. Đã hủy ghi đè.");
 
   const summaryParts = [`${restoredProducts} sản phẩm`, `${restoredPurchases} mua`, `${restoredSales} bán`, `${restoredChyusen} Chyusen`, `${restoredSources} nguồn`];
   if (restoredNotifications) summaryParts.push(`${restoredNotifications} thông báo`);

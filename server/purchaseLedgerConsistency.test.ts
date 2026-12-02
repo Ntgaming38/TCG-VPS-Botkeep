@@ -1,3 +1,4 @@
+import { users } from "../drizzle/schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -19,9 +20,10 @@ function mockSelectResult() {
 }
 
 state.db = {
+  transaction: (work: (db: unknown) => Promise<unknown>) => work(state.db),
   select: vi.fn(() => ({
-    from: vi.fn(() => ({
-      where: vi.fn(() => mockSelectResult()),
+    from: vi.fn((table) => ({
+      where: vi.fn(() => table === users ? { for: async () => [{ id: 1 }] } : mockSelectResult()),
     })),
   })),
   insert: vi.fn(() => ({

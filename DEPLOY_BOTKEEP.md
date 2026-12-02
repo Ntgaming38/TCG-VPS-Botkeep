@@ -22,17 +22,18 @@
 - App này khá nặng: `node_modules` ~**494MB**, dùng **sharp** (xử lý ảnh), React+tRPC+MySQL.
   => Free tier **rất dễ vượt giới hạn storage/RAM**. Nên cân nhắc **gói trả phí** hoặc deploy
   chỉ để *thử* (proof-of-concept).
-- **Không có cron:** các job định kỳ (auto-backup, chyusen-monitor, marketplace-auto-sync,
-  snkr-shop-auto-sync, trash-cleanup, activity-log-cleanup) sẽ **không tự chạy**. Muốn chạy thì
-  gọi HTTP thủ công hoặc dùng cron bên ngoài (vd cron-job.org) gọi các endpoint `/api/scheduled/*`
-  kèm header `x-cron-secret`.
+- Server tự lên lịch Marketplace, Shop SNKR và Chyusen. Với sao lưu, dọn Thùng rác
+  và dọn nhật ký, cấu hình cron ngoài gửi POST tới các endpoint tương ứng
+  `/api/scheduled/auto-backup`, `/api/scheduled/trash-auto-cleanup` và
+  `/api/scheduled/activity-log-cleanup` với header `x-cron-secret`.
+  Lịch dọn Thùng rác có thể gọi mỗi ngày một lần cho toàn bộ tài khoản đã bật.
 - **Uploads/ảnh lưu trên đĩa local** (`STORAGE_DIR`). Trên PaaS đĩa có thể **bị xoá khi restart**
   trừ khi dùng persistent volume của Botkeep => ảnh upload có thể **không bền vững**.
 
 ---
 
 ## 1. Database (khuyến nghị: giữ nguyên DB đang chạy)
-App **không tự migrate khi khởi động** — schema phải tồn tại sẵn trong DB.
+App **không tự migrate khi khởi động**. Trước khi chạy bản sửa mua/bán, áp dụng migration `0047_ledger_integrity.sql` bằng quy trình migration của DB. Migration bổ sung cột `sales.isDamaged` và bảng `offline_sale_receipts`. Các đơn cũ chuyển sang dùng cờ hàng hỏng khi được chỉnh sửa.
 
 - **Cách dễ nhất (khuyến nghị):** dùng lại **TiDB Cloud** đang chạy trong `.env` hiện tại
   (`mysql://...@gateway01.ap-northeast-1.prod.aws.tidbcloud.com:4000/test`).

@@ -5,7 +5,6 @@ import { LOGOUT_ALL_CONFIRMATION } from "../shared/sessionDevice";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, protectedProcedure, router } from "./_core/trpc";
 import { z } from "zod";
-import { parse as parseCookieHeader } from "cookie";
 import * as db from "./db";
 import { sdk } from "./_core/sdk";
 import { hashPassword, verifyPassword } from "./_core/passwordAuth";
@@ -16,9 +15,8 @@ import { validatePublicChyusenUrl } from "./chyusenUtils";
 import { formatChyusenDayMonth, isChyusenResultReady } from "@shared/chyusenDate";
 import { checkChyusenSourceNow } from "./chyusenMonitor";
 import { analyzeChyusenImage, analyzeChyusenImages } from "./chyusenImageAnalysis";
-import { emptyTrashItems, getTrashAutoCleanupSettings, listTrashItems, listTrashItemsForBackup, saveTrashAutoCleanupSettings, setTrashAutoCleanupTask, TRASH_AUTO_CLEANUP_CRON } from "./trashDb";
+import { emptyTrashItems, getTrashAutoCleanupSettings, listTrashItems, listTrashItemsForBackup, saveTrashAutoCleanupSettings, TRASH_AUTO_CLEANUP_CRON } from "./trashDb";
 import { restoreTrashItem } from "./trashRestore";
-import { createHeartbeatJob, updateHeartbeatJob } from "./_core/heartbeat";
 import { uploadLoginBackground } from "./loginBackground";
 import { normalizeCardRank } from "@shared/cardRank";
 import { uploadUserAvatar } from "./userProfile";
@@ -430,7 +428,7 @@ export const appRouter = router({
     markDamaged: protectedProcedure
       .input(z.object({
         productId: z.number(),
-        damagedQty: z.number().min(1),
+        damagedQty: z.number().int().min(1),
         damageNote: z.string().optional(),
       }))
       .mutation(({ ctx, input }) => db.markProductAsDamaged(ctx.user.id, input)),
@@ -505,7 +503,7 @@ export const appRouter = router({
         series: z.string().optional(),
         shop: z.string().optional(),
         purchaseType: z.string().optional(),
-        quantity: z.number().min(1).default(1),
+        quantity: z.number().int().min(1).default(1),
         price: z.number().min(0),
         note: z.string().optional(),
       }))
@@ -514,7 +512,7 @@ export const appRouter = router({
     update: protectedProcedure
       .input(z.object({
         purchaseId: z.number(),
-        quantity: z.number().min(1).optional(),
+        quantity: z.number().int().min(1).optional(),
         price: z.number().min(0).optional(),
         shop: z.string().optional(),
         note: z.string().optional(),
@@ -534,9 +532,10 @@ export const appRouter = router({
     create: protectedProcedure
       .input(z.object({
         productId: z.number(),
-        quantity: z.number().min(1).default(1),
+        quantity: z.number().int().min(1).default(1),
         salePrice: z.number().min(0),
         isDamaged: z.boolean().optional(),
+        draftId: z.string().min(1).max(128).optional(),
         platform: z.string().optional(),
         saleLocation: z.string().max(120).nullable().optional(),
         fee: z.number().optional(),
@@ -549,7 +548,7 @@ export const appRouter = router({
     update: protectedProcedure
       .input(z.object({
         saleId: z.number(),
-        quantity: z.number().min(1).optional(),
+        quantity: z.number().int().min(1).optional(),
         salePrice: z.number().min(0).optional(),
         note: z.string().optional(),
       }))
@@ -592,27 +591,9 @@ export const appRouter = router({
     updateAutoCleanupSettings: protectedProcedure
       .input(z.object({ isEnabled: z.boolean().optional(), retentionDays: z.number().int().min(1).max(365).optional() }))
       .mutation(async ({ ctx, input }) => {
-        const current = await getTrashAutoCleanupSettings(ctx.user.id);
-        const shouldEnable = input.isEnabled ?? Boolean(current?.isEnabled);
-        const updated = await saveTrashAutoCleanupSettings(ctx.user.id, { ...input, isEnabled: false });
+        const updated = await saveTrashAutoCleanupSettings(ctx.user.id, input);
         if (!updated) throw new Error("Không thể lưu cấu hình tự động dọn Thùng rác.");
-
-        if (shouldEnable) {
-          const sessionToken = parseCookieHeader(ctx.req.headers.cookie ?? "")[COOKIE_NAME];
-          if (!sessionToken) throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để bật tự động dọn.");
-          if (updated.scheduleCronTaskUid) {
-            await updateHeartbeatJob(updated.scheduleCronTaskUid, { cron: TRASH_AUTO_CLEANUP_CRON, path: "/api/scheduled/trash-auto-cleanup", enable: true }, sessionToken);
-          } else {
-            const job = await createHeartbeatJob({ name: `trash-auto-cleanup-${ctx.user.id}`, cron: TRASH_AUTO_CLEANUP_CRON, path: "/api/scheduled/trash-auto-cleanup", description: `Tự động dọn Thùng rác cho tài khoản ${ctx.user.id}` }, sessionToken);
-            await setTrashAutoCleanupTask(ctx.user.id, job.taskUid);
-          }
-          await saveTrashAutoCleanupSettings(ctx.user.id, { isEnabled: true, retentionDays: input.retentionDays });
-        } else if (updated.scheduleCronTaskUid) {
-          const sessionToken = parseCookieHeader(ctx.req.headers.cookie ?? "")[COOKIE_NAME];
-          if (sessionToken) await updateHeartbeatJob(updated.scheduleCronTaskUid, { enable: false }, sessionToken);
-        }
-
-        return (await getTrashAutoCleanupSettings(ctx.user.id)) ?? updated;
+        return updated;
       }),
   }),
 
@@ -792,8 +773,7 @@ export const appRouter = router({
         const entry = await chyusenDb.getChyusenEntry(ctx.user.id, input.id);
         if (!entry) throw new Error("Không tìm thấy Chyusen.");
         if (entry.applicationStatus !== "won" && entry.resultStatus !== "won") throw new Error("Chỉ Chyusen đã trúng mới có thể xác nhận mua hàng.");
-        await chyusenDb.markChyusenPurchaseCreated(ctx.user.id, input.id);
-        return chyusenDb.deleteChyusenEntry(ctx.user.id, input.id);
+        return chyusenDb.markChyusenPurchaseCreated(ctx.user.id, input.id);
       }),
 
     undoPurchaseCreated: protectedProcedure

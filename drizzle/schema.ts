@@ -267,7 +267,14 @@ export type InsertPurchase = typeof purchases.$inferInsert;
 /**
  * Sales - sell transaction history
  */
+export const offlineSaleReceipts = mysqlTable("offline_sale_receipts", {
+  userId: int("userId").notNull(),
+  draftId: varchar("draftId", { length: 128 }).notNull(),
+  profit: decimal("profit", { precision: 12, scale: 2 }).notNull(),
+}, (t) => [uniqueIndex("offline_receipt_account_draft").on(t.userId, t.draftId)]);
+
 export const sales = mysqlTable("sales", {
+  isDamaged: int("isDamaged"),
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),
   productId: int("productId").notNull(),

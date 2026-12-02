@@ -282,6 +282,15 @@ async function main() {
       if (!CHECK_ONLY) await q(`ALTER TABLE \`${u.table}\` ADD UNIQUE KEY \`${u.name}\` (${groupCols})`);
     }
 
+    if (!(await tableExists("offline_sale_receipts"))) {
+      apply("Tạo bảng chống ghi trùng giao dịch bán offline");
+      if (!CHECK_ONLY) await q("CREATE TABLE IF NOT EXISTS offline_sale_receipts (userId INT NOT NULL, draftId VARCHAR(128) NOT NULL, profit DECIMAL(12,2) NOT NULL, UNIQUE KEY offline_receipt_account_draft (userId,draftId))");
+    }
+    if (!(await columnInfo("sales", "isDamaged"))) {
+      apply("Bổ sung trạng thái hàng hỏng cho đơn bán");
+      if (!CHECK_ONLY) await q("ALTER TABLE sales ADD isDamaged INT NULL");
+    }
+
     // 6. Drizzle migration journal
     console.log("6) Drizzle migration journal:");
     const journalFile = path.join(root, "drizzle", "meta", "_journal.json");

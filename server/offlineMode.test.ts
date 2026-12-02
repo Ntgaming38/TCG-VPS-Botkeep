@@ -106,7 +106,7 @@ describe("Bản nháp bán offline", () => {
     const first = addOfflineSaleDraft(1, { productId: 7, quantity: 2, salePrice: 15000, platform: "offline" }, "Box A", storage, 1000, "d1");
     const second = addOfflineSaleDraft(1, { productId: 8, quantity: 1, salePrice: 3000 }, "Card B", storage, 2000, "d2");
     expect(first?.productName).toBe("Box A");
-    expect(offlineSaleDraftGross(first!)).toBe(30000);
+    expect(offlineSaleDraftGross(first!)).toBe(15000);
     expect(offlineSaleDraftGross(second!)).toBe(3000);
     expect(listOfflineSaleDrafts(1, storage).map((draft) => draft.id)).toEqual(["d1", "d2"]);
     expect(listOfflineSaleDrafts(1, storage)[0].payload).toEqual({ productId: 7, quantity: 2, salePrice: 15000, platform: "offline" });

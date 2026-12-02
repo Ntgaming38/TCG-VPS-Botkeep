@@ -1,7 +1,7 @@
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import type { SQL } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { chyusenEntries, chyusenNotifications, chyusenSources, products, purchases, sales, trashItems } from "../drizzle/schema";
+import { chyusenEntries, chyusenNotifications, chyusenSources, products, purchases, sales, trashItems, users } from "../drizzle/schema";
 
 const dbMock = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("./db", () => dbMock);
@@ -15,10 +15,10 @@ const dialect = new MySqlDialect();
 
 const tx = {
   select: vi.fn(() => ({
-    from: () => ({
+    from: (table: unknown) => ({
       where: () => ({
         for: () => {
-          const rows = records.shift() ?? [];
+          const rows = table === users ? [{ id: 1 }] : records.shift() ?? [];
           return Object.assign(Promise.resolve(rows), { limit: async () => rows });
         },
         limit: async () => records.shift() ?? [],
@@ -72,9 +72,9 @@ describe("trash restore", () => {
   it.each([["purchase", purchase], ["sale", sale]] as const)(
     "updates an owned product when restoring a %s",
     async (type, row) => {
-      records.push([activeItem(type, row.id, { [type]: row, product })], [{ id: product.id }]);
+      records.push([activeItem(type, row.id, { [type]: row, product })], [{ id: product.id, quantity: 15, damagedQuantity: 2 }]);
       await restoreTrashItem(1, 71);
-      expect(updated[0]).toMatchObject({ table: products, values: expect.objectContaining({ quantity: 3 }) });
+      expect(updated[0]).toMatchObject({ table: products, values: expect.objectContaining({ quantity: type === "sale" ? 14 : 16, damagedQuantity: 2 }) });
       expect(updated[0].values).not.toHaveProperty("userId");
       expect(dialect.sqlToQuery(updated[0].predicate)).toMatchObject({
         sql: expect.stringContaining("`products`.`userId`"),
