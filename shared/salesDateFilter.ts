@@ -40,6 +40,16 @@ export function filterSalesByDateRange<T extends SaleDateFilterItem>(sales: T[],
   });
 }
 
+export function saleProfitBreakdown(sale: SaleDateFilterItem) {
+  const revenue = Number(sale.totalRevenue ?? 0);
+  const platformFee = Number(sale.fee ?? 0);
+  const shipping = Number(sale.shippingFee ?? 0);
+  const other = Number(sale.otherCost ?? 0);
+  const profit = Number(sale.profit ?? 0);
+  const costBasis = revenue - platformFee - shipping - other - profit;
+  return { revenue, platformFee, shipping, other, profit, costBasis };
+}
+
 export function summarizeSales(sales: SaleDateFilterItem[]) {
   const products = new Map<string, Omit<SalesProductSummary, "averageUnitPrice" | "averageUnitCost">>();
   let totalRevenue = 0;
@@ -49,10 +59,7 @@ export function summarizeSales(sales: SaleDateFilterItem[]) {
 
   for (const sale of sales) {
     const quantity = Number(sale.quantity || 0);
-    const revenue = Number(sale.totalRevenue || 0);
-    const transactionCosts = Number(sale.fee || 0) + Number(sale.shippingFee || 0) + Number(sale.otherCost || 0);
-    const profit = Number(sale.profit || 0);
-    const costBasis = revenue - transactionCosts - profit;
+    const { revenue, profit, costBasis } = saleProfitBreakdown(sale);
     const key = sale.productId ? `product-${sale.productId}` : `name-${sale.productName || "Sản phẩm"}`;
     const current = products.get(key) || { key, productName: sale.productName || "Sản phẩm", transactionCount: 0, quantity: 0, totalRevenue: 0, totalCostBasis: 0, totalProfit: 0 };
     current.transactionCount += 1;

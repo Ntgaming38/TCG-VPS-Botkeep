@@ -9,3 +9,5 @@
 | Lần sao lưu thất bại được dùng làm mốc cho chu kỳ kế tiếp, khiến tài khoản có thể phải chờ thêm 7 hoặc 28 ngày. | Tác vụ nền thử lại sau 15 phút. Cài đặt hiển thị thời điểm sao lưu tự động thành công gần nhất. | `server/autoBackupSchedule.test.ts` kiểm tra lịch tuần, lịch tháng và mốc 15 phút. |
 
 [Bản sửa nghiệp vụ trong PR #14](https://github.com/Ntgaming38/TCG-VPS-Botkeep/pull/14)
+
+Trong Cài đặt, khôi phục sao lưu hiển thị số phần máy chủ đã nhận rồi chuyển sang trạng thái đang khôi phục. Trong Bán hàng, mở **Chi tiết lợi nhuận** trên từng đơn để xem doanh thu, giá vốn khi bán, phí sàn, phí vận chuyển, chi phí khác và lãi cuối cùng.
