@@ -455,6 +455,7 @@ export default function Sales() {
                       <TrendingUp className="h-5 w-5 text-green-400" />
                     </div>
                     <div>
+                      <a className="mr-2 text-xs underline" href={`/giao-hang?don=${sale.id}`}>Giao hàng</a>
                       {sale.comboId && <ComboDetails id={sale.comboId} />}
                       <p className="font-medium text-sm">{sale.productName || 'Sản phẩm'}</p>
                       <p className="text-xs text-muted-foreground flex items-center gap-2">
