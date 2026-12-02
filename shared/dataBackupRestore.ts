@@ -1,6 +1,8 @@
 import { z } from "zod";
 
-const recordArray = z.array(z.record(z.string(), z.unknown())).max(2_000);
+export const RESTORE_CHUNK_LENGTH = 256 * 1024;
+
+const recordArray = z.array(z.record(z.string(), z.unknown()));
 
 export const dataBackupRestoreSchema = z.object({
   formatVersion: z.literal("1.0"),

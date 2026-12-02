@@ -1,3 +1,5 @@
+import { consumeBackupUpload, discardUpload, stageBackupChunk } from "./backupUpload";
+import { RESTORE_CHUNK_LENGTH } from "../shared/dataBackupRestore";
 import { COOKIE_NAME, REMEMBERED_SESSION_MS } from "@shared/const";
 import { TRPCError } from "@trpc/server";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -192,6 +194,14 @@ export const appRouter = router({
         trashCount: input.backup.trash?.length || 0,
         activityLogCount: input.backup.activityLogs?.length || 0,
       })),
+    stageChunk: protectedProcedure
+      .input(z.object({ id: z.uuid(), index: z.number().int().nonnegative(), chunk: z.string().min(1).max(RESTORE_CHUNK_LENGTH) }))
+      .mutation(({ ctx, input }) => stageBackupChunk(ctx.user.id, input.id, input.index, input.chunk)),
+    discardUpload: protectedProcedure.input(z.object({ id: z.uuid() }))
+      .mutation(({ ctx, input }) => discardUpload(ctx.user.id, input.id)),
+    restoreUpload: protectedProcedure
+      .input(z.object({ id: z.uuid(), count: z.number().int().positive(), sourceFileName: z.string().trim().max(255), mode: z.enum(["merge", "overwrite"]), confirmed: z.literal(true) }))
+      .mutation(({ ctx, input }) => restoreDataBackup(ctx.user.id, consumeBackupUpload(ctx.user.id, input.id, input.count), input.sourceFileName, input.mode)),
     restoreData: protectedProcedure
       .input(z.object({ backup: dataBackupRestoreSchema, sourceFileName: z.string().trim().max(255).optional(), mode: z.enum(["merge", "overwrite"]).default("merge"), confirmed: z.literal(true) }))
       .mutation(async ({ ctx, input }) => restoreDataBackup(ctx.user.id, input.backup, input.sourceFileName, input.mode)),
@@ -200,7 +210,7 @@ export const appRouter = router({
     createStoredSnapshot: protectedProcedure.mutation(({ ctx }) => createManualStoredBackup(ctx.user.id)),
     autoBackupStatus: protectedProcedure.query(async ({ ctx }) => {
       const settings = await getAutoBackupSettings(ctx.user.id);
-      return settings ?? { isEnabled: 0, frequency: "weekly" as const, cronExpression: AUTO_BACKUP_CRON.weekly, lastRunAt: null, lastRunStatus: null, lastRunSummary: null };
+      return settings ?? { isEnabled: 0, frequency: "weekly" as const, cronExpression: AUTO_BACKUP_CRON.weekly, lastSuccessAt: null, lastRunAt: null, lastRunStatus: null, lastRunSummary: null };
     }),
     updateAutoBackup: protectedProcedure
       .input(z.object({ isEnabled: z.boolean().optional(), frequency: z.enum(["weekly", "monthly"]).optional() }))

@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { autoBackupSettings, backupArchives, backupRestoreHistory } from "../drizzle/schema";
 import { getDb } from "./db";
 import { createFullUserBackup } from "./backupData";
@@ -16,7 +16,11 @@ export async function getAutoBackupSettings(userId: number) {
   const database = await getDb();
   if (!database) return undefined;
   const [settings] = await database.select().from(autoBackupSettings).where(eq(autoBackupSettings.userId, userId)).limit(1);
-  return settings;
+  if (!settings) return undefined;
+  const [archive] = await database.select({ createdAt: backupArchives.createdAt }).from(backupArchives)
+    .where(and(eq(backupArchives.userId, userId), eq(backupArchives.source, "scheduled")))
+    .orderBy(desc(backupArchives.createdAt)).limit(1);
+  return { ...settings, lastSuccessAt: archive?.createdAt ?? (settings.lastRunStatus === "success" ? settings.lastRunAt : null) };
 }
 
 export async function getAutoBackupSettingsByTask(taskUid: string) {
@@ -89,15 +93,32 @@ async function saveSnapshot(userId: number, source: "scheduled" | "manual" = "sc
   return { fileName, fileUrl: getBackupDownloadUrl(inserted.insertId), fileSize };
 }
 
-async function runBackupForUser(settings: { id: number; userId: number }, database: NonNullable<Awaited<ReturnType<typeof getDb>>>) {
+type BackupSettings = typeof autoBackupSettings.$inferSelect;
+export function backupDue(settings: Pick<BackupSettings, "lastRunAt" | "lastRunStatus" | "frequency">, now = Date.now()) {
+  if (!settings.lastRunAt) return true;
+  const interval = settings.lastRunStatus === "failed" ? 15 * 60_000
+    : settings.lastRunStatus === "running" ? 60 * 60_000
+    : (settings.frequency === "monthly" ? 28 : 7) * 86_400_000;
+  return now - settings.lastRunAt.getTime() >= interval;
+}
+
+async function runBackupForUser(settings: BackupSettings, database: NonNullable<Awaited<ReturnType<typeof getDb>>>) {
+  const started = new Date(Math.floor(Date.now() / 1000) * 1000);
+  const [claim] = await database.update(autoBackupSettings)
+    .set({ lastRunAt: started, lastRunStatus: "running", lastRunSummary: null })
+    .where(and(eq(autoBackupSettings.id, settings.id), eq(autoBackupSettings.isEnabled, 1),
+      settings.lastRunAt ? eq(autoBackupSettings.lastRunAt, settings.lastRunAt) : isNull(autoBackupSettings.lastRunAt),
+      settings.lastRunStatus ? eq(autoBackupSettings.lastRunStatus, settings.lastRunStatus) : isNull(autoBackupSettings.lastRunStatus)));
+  if (!claim.affectedRows) return { status: "skipped" as const, summary: "Lịch đã được xử lý." };
+  const owned = and(eq(autoBackupSettings.id, settings.id), eq(autoBackupSettings.lastRunAt, started), eq(autoBackupSettings.lastRunStatus, "running"));
   try {
     const snapshot = await saveSnapshot(settings.userId, "scheduled");
     const summary = `Đã tạo ${snapshot.fileName} (${Math.ceil(snapshot.fileSize / 1024)} KB).`;
-    await database.update(autoBackupSettings).set({ lastRunAt: new Date(), lastRunStatus: "success", lastRunSummary: summary }).where(eq(autoBackupSettings.id, settings.id));
+    await database.update(autoBackupSettings).set({ lastRunAt: new Date(), lastRunStatus: "success", lastRunSummary: summary }).where(owned);
     return { status: "success" as const, summary };
   } catch (error) {
     const summary = error instanceof Error ? error.message.slice(0, 1000) : String(error).slice(0, 1000);
-    await database.update(autoBackupSettings).set({ lastRunAt: new Date(), lastRunStatus: "failed", lastRunSummary: summary }).where(eq(autoBackupSettings.id, settings.id));
+    await database.update(autoBackupSettings).set({ lastRunAt: new Date(), lastRunStatus: "failed", lastRunSummary: summary }).where(owned);
     throw error;
   }
 }
@@ -111,12 +132,7 @@ export async function runScheduledAutoBackup(taskUid: string) {
     const enabled = await database.select().from(autoBackupSettings).where(eq(autoBackupSettings.isEnabled, 1));
     if (!enabled.length) return { status: "skipped" as const, summary: "Chưa có tài khoản nào bật sao lưu tự động." };
     const now = Date.now();
-    const dueSettings = enabled.filter((settings) => {
-      if (!settings.lastRunAt) return true;
-      // Weekly: sau 7 ngày; monthly: sau 28 ngày (an toàn cho cả tháng 28/29/30/31 ngày).
-      const intervalMs = (settings.frequency === "monthly" ? 28 : 7) * 24 * 60 * 60 * 1000;
-      return now - new Date(settings.lastRunAt).getTime() >= intervalMs;
-    });
+    const dueSettings = enabled.filter(settings => backupDue(settings, now));
     if (!dueSettings.length) return { status: "skipped" as const, summary: "Chưa tới hạn sao lưu cho tài khoản nào." };
     let successCount = 0;
     let failedCount = 0;
@@ -134,7 +150,20 @@ export async function runScheduledAutoBackup(taskUid: string) {
   const settings = await getAutoBackupSettingsByTask(taskUid);
   if (!settings) return { status: "skipped" as const, summary: "Không tìm thấy cấu hình sao lưu." };
   if (!settings.isEnabled) return { status: "skipped" as const, summary: "Sao lưu tự động đang tắt." };
+  if (!backupDue(settings)) return { status: "skipped" as const, summary: "Chưa tới hạn sao lưu." };
   return runBackupForUser(settings, database);
+}
+
+export async function retryFailedBackups() {
+  const database = await getDb();
+  if (!database) return;
+  const pending = await database.select().from(autoBackupSettings).where(and(
+    eq(autoBackupSettings.isEnabled, 1), inArray(autoBackupSettings.lastRunStatus, ["failed", "running"])));
+  for (const settings of pending) {
+    if (!backupDue(settings)) continue;
+    try { await runBackupForUser(settings, database); }
+    catch (error) { console.error("[Backup retry]", settings.id, error); }
+  }
 }
 
 export async function createManualStoredBackup(userId: number) {
