@@ -19,3 +19,11 @@ describe("salesDateFilter", () => {
     expect(summary.products[1]).toMatchObject({ productName: "Luffy SR", transactionCount: 1, quantity: 3, totalRevenue: 12000, totalCostBasis: 12900, averageUnitPrice: 4000, averageUnitCost: 4300 });
   });
 });
+
+import { saleProfitBreakdown } from "../shared/salesDateFilter";
+it("đối chiếu đơn lỗ bằng giá vốn lịch sử và đủ ba loại phí", () => {
+  const sale = { id: 1, saleDate: "2026-12-02", quantity: 2, totalRevenue: "1000", fee: "100", shippingFee: "150", otherCost: "50", profit: "-200" };
+  expect(saleProfitBreakdown(sale)).toEqual({
+    revenue: 1000, platformFee: 100, shipping: 150, other: 50, costBasis: 900, profit: -200,
+  });
+});

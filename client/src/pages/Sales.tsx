@@ -17,6 +17,7 @@ import { formatSignedYen, formatYen } from "@shared/formatYen";
 import { filterSalesByDateRange, summarizeSales } from "@shared/salesDateFilter";
 import { getQuickSaleDateRange, type SaleQuickPeriod } from "@shared/salesQuickDateRange";
 import { getSaleLocationSelectValue, resolveSaleLocationSelection } from "@shared/saleLocation";
+import SaleProfitDetails from "@/components/SaleProfitDetails";
 import SalesReceipt from "@/components/SalesReceipt";
 import OfflineSaleDrafts from "@/components/OfflineSaleDrafts";
 import { useOfflineInStock, useOnlineStatus } from "@/lib/useOfflineData";
@@ -476,6 +477,7 @@ export default function Sales() {
                     </div>
                   </div>
                 </div>
+                <SaleProfitDetails sale={sale} />
               </CardContent>
             </Card>
           ))}

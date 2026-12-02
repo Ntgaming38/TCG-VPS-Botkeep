@@ -1,3 +1,4 @@
+import { version as appVersion } from "../../../package.json";
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -147,7 +148,7 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
         </div>
 
         <div className="text-center pt-1 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
-          <span>Hệ thống TCG Manager v1.2</span>
+          <a href="https://github.com/Ntgaming38/TCG-VPS-Botkeep/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">TCG Manager v{appVersion} · Ghi chú bản vá</a>
           <button
             onClick={() => copyToClipboard("https://t.me/Gen_G_VN", "link Telegram")}
             className="hover:text-white inline-flex items-center gap-1 transition-colors"
