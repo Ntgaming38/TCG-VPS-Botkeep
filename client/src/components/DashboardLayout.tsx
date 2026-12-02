@@ -27,7 +27,7 @@ import { AccountContext } from "@/lib/accountContext";
 import {
   BarChart3, LogOut, PanelLeft, CreditCard, Box, Gift, Package, RefreshCw, UserRoundCog, Store,
   ChevronDown, ChevronLeft, ChevronRight,
-  Warehouse, ShoppingCart, DollarSign, TrendingUp, FileText, LayoutDashboard, Ticket, Settings, History, Trash2, ListChecks
+  Truck, Warehouse, ShoppingCart, DollarSign, TrendingUp, FileText, LayoutDashboard, Ticket, Settings, History, Trash2, ListChecks
 } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -55,6 +55,7 @@ const menuItems = [
   { icon: Warehouse, label: "Kho Hàng", path: "/kho-hang" },
   { icon: ShoppingCart, label: "Mua Hàng", path: "/mua-hang" },
   { icon: DollarSign, label: "Bán Hàng", path: "/ban-hang" },
+  { icon: Truck, label: "Quản lý hàng đang giao", path: "/giao-hang" },
   { icon: TrendingUp, label: "Marketplace", path: "/marketplace" },
   { icon: Store, label: "Shop SNKR", path: "/shop-snkr" },
   { icon: Ticket, label: "抽選 / Chūsen", path: "/chyusen" },

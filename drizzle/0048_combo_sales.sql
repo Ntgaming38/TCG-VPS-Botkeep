@@ -1,0 +1,1 @@
+ALTER TABLE `sales` ADD `comboId` varchar(36);
