@@ -1,5 +1,17 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.4 — 2026-12-03
+
+Thêm Quản lý hàng đang giao cho đơn lẻ và combo, với hạn gửi, đơn vị vận chuyển, mã vận đơn và ba trạng thái. Đơn cũ chỉ xuất hiện khi người dùng chọn theo dõi. Áp dụng migration `0049_shipping.sql` sau migration combo. `server/shipping.test.ts` kiểm tra gộp combo, giữ riêng đơn lẻ và xác thực hạn gửi.
+
+## 1.2.3 — 2026-12-03
+
+Bán hàng hỗ trợ đơn combo nhiều sản phẩm với một tổng giá và phí chung. Doanh thu và phí phân bổ theo số lượng đến từng yên. Các dòng được ghi trong cùng transaction và liên kết bằng mã combo. Trước khi triển khai, áp dụng migration `0048_combo_sales.sql`. Kiểm thử phân bổ và chọn trùng sản phẩm trong `server/comboSale.test.ts`.
+
+## 1.2.2 — 2026-12-03
+
+Trong Kho hàng và Sản phẩm, chạm số lượng để xem các đơn mua/bán, mức tăng giảm và liên kết đến đơn gốc. Khi sổ khớp với tồn hiện tại, mỗi dòng hiển thị tồn sau giao dịch. Kiểm thử thứ tự và tồn chưa đối chiếu trong `server/productStockHistory.test.ts`.
+
 ## 1.2.1 — 2026-12-02
 
 | Tình huống gây lỗi | Cách sửa | Kiểm thử hồi quy |

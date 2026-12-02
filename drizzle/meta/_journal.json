@@ -337,6 +337,20 @@
       "when": 1796168022255,
       "tag": "0047_ledger_integrity",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "5",
+      "when": 1796251685367,
+      "tag": "0048_combo_sales",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "5",
+      "when": 1796252443179,
+      "tag": "0049_shipping",
+      "breakpoints": true
     }
   ]
 }

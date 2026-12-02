@@ -1,3 +1,4 @@
+import { shipmentSchema } from "../shared/shipping";
 import { z } from "zod";
 import { chyusenEntries, chyusenNotifications, chyusenSources, products, purchases, sales } from "../drizzle/schema";
 
@@ -55,6 +56,8 @@ const purchase = z.object({
 });
 
 const sale = z.object({
+  shipment: shipmentSchema.nullish(),
+  comboId: z.uuid().nullish(),
   isDamaged: z.union([z.literal(0), z.literal(1)]).nullish(),
   id,
   productId: id,

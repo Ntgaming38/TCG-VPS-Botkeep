@@ -1,4 +1,5 @@
-import { bigint, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar, decimal } from "drizzle-orm/mysql-core";
+import type { Shipment } from "../shared/shipping";
+import { json, bigint, index, int, mysqlEnum, mysqlTable, text, timestamp, uniqueIndex, varchar, decimal } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -274,6 +275,8 @@ export const offlineSaleReceipts = mysqlTable("offline_sale_receipts", {
 }, (t) => [uniqueIndex("offline_receipt_account_draft").on(t.userId, t.draftId)]);
 
 export const sales = mysqlTable("sales", {
+  shipment: json("shipment").$type<Shipment>(),
+  comboId: varchar("comboId", { length: 36 }),
   isDamaged: int("isDamaged"),
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),

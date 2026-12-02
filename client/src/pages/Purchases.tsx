@@ -157,6 +157,11 @@ export default function Purchases() {
     });
     return sorted;
   }, [purchases, sortField, sortDirection]);
+  useEffect(() => {
+    if (!sortedPurchases.length || !/^#order-\d+$/.test(window.location.hash)) return;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "center" });
+  }, [sortedPurchases]);
+
 
   const purchaseShopOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -372,7 +377,7 @@ export default function Purchases() {
       ) : (
         <div className="space-y-3">
           {sortedPurchases.map((purchase: any) => (
-            <Card key={purchase.id} className="bg-card neon-card">
+            <Card key={purchase.id} id={`order-${purchase.id}`} className="bg-card neon-card target:ring-2 target:ring-primary">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">

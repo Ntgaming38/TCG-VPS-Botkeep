@@ -1,3 +1,4 @@
+import StockHistoryButton from "@/components/StockHistoryButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -597,7 +598,7 @@ export default function Products() {
                 <div className="mt-3 pt-3 border-t border-border/50 grid grid-cols-2 gap-2 text-xs">
                   <div>
                     <span className="text-muted-foreground">SL:</span>
-                    <span className="ml-1 font-medium">{product.quantity}</span>
+                    <StockHistoryButton product={product} />
                   </div>
 	                  <div>
 	                    <span className="text-muted-foreground">Mua:</span>
@@ -651,7 +652,7 @@ function ProductListMetric({ product, column }: { product: any; column: ProductL
   const purchaseValue = Number(product.buyPrice) * quantity;
   const marketValue = Number(product.marketPrice) * quantity;
   const profit = marketValue - purchaseValue;
-  if (column === "quantity") return <span className="text-muted-foreground">SL <strong className="ml-1 text-foreground">{product.quantity}</strong></span>;
+  if (column === "quantity") return <span className="text-muted-foreground">SL <StockHistoryButton product={product} /></span>;
   if (column === "buyPrice") return <span className="text-muted-foreground">Mua <strong className="ml-1 text-foreground">{formatYen(purchaseValue)}</strong><span className="ml-1 text-[10px] text-sky-200">({quantity} × {formatYen(Number(product.buyPrice))}/{productTypeLabel(product.type)})</span></span>;
   if (column === "marketPrice") return <span className="text-muted-foreground">Giá TT <strong className="ml-1 text-foreground">{formatYen(marketValue)}</strong></span>;
   return <span className="text-muted-foreground">Lãi <strong className={profit >= 0 ? "ml-1 text-green-400" : "ml-1 text-red-400"}>{formatSignedYen(profit)}</strong></span>;
