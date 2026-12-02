@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
 import { Plus, Search, DollarSign, Calendar, TrendingUp, ArrowUpDown, ArrowUp, ArrowDown, Pencil, Pin, Trash2, X, Eye } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -213,6 +213,11 @@ export default function Sales() {
     });
     return sorted;
   }, [dateFilteredSales, sortField, sortDirection]);
+  useEffect(() => {
+    if (!sortedSales.length || !/^#order-\d+$/.test(window.location.hash)) return;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "center" });
+  }, [sortedSales]);
+
 
   const totals = useMemo(() => summarizeSales(sortedSales), [sortedSales]);
   const hasDateFilter = Boolean(fromDate || toDate);
@@ -439,7 +444,7 @@ export default function Sales() {
       ) : (
         <div className="space-y-3">
           {sortedSales.map((sale: any) => (
-            <Card key={sale.id} className="bg-card neon-card">
+            <Card key={sale.id} id={`order-${sale.id}`} className="bg-card neon-card target:ring-2 target:ring-primary">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">

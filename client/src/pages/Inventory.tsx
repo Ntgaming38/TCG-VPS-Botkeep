@@ -1,3 +1,4 @@
+import StockHistoryButton from "@/components/StockHistoryButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -283,7 +284,7 @@ export default function Inventory() {
                   <div className="mt-3 pt-3 border-t border-border/50 space-y-1">
                     <div className="flex justify-between text-xs">
                       <span className="text-muted-foreground">Tổng SL:</span>
-                      <span className="font-medium">{product.quantity}</span>
+                      <StockHistoryButton product={product} />
                     </div>
                     {hasDamaged && (
                       <>

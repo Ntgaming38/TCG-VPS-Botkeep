@@ -282,6 +282,9 @@ export const appRouter = router({
   }),
 
   products: router({
+    stockHistory: protectedProcedure.input(z.object({ id: z.number().int().positive() }))
+      .query(({ ctx, input }) => db.getProductStockHistory(ctx.user.id, input.id)),
+
     list: protectedProcedure
       .input(z.object({
         type: z.string().optional(),

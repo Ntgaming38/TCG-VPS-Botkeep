@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.2 — 2026-12-03
+
+Trong Kho hàng và Sản phẩm, chạm số lượng để xem các đơn mua/bán, mức tăng giảm và liên kết đến đơn gốc. Khi sổ khớp với tồn hiện tại, mỗi dòng hiển thị tồn sau giao dịch. Kiểm thử thứ tự và tồn chưa đối chiếu trong `server/productStockHistory.test.ts`.
+
 ## 1.2.1 — 2026-12-02
 
 | Tình huống gây lỗi | Cách sửa | Kiểm thử hồi quy |

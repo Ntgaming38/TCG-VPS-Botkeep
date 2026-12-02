@@ -1,3 +1,4 @@
+import { productStockHistory } from "../shared/productStockHistory";
 import { eq, and, like, sql, desc, inArray, asc, isNotNull, isNull, lt, ne, or, gte } from "drizzle-orm";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
@@ -279,6 +280,26 @@ export async function getProductByIdForUser(id: number, userId: number) {
     .limit(1);
   return result[0];
 }
+
+export async function getProductStockHistory(userId: number, productId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Không kết nối được cơ sở dữ liệu.");
+  return db.transaction(async tx => {
+    const [product] = await tx.select({ quantity: products.quantity }).from(products)
+      .where(and(eq(products.userId, userId), eq(products.id, productId))).limit(1);
+    if (!product) throw new Error("Không tìm thấy sản phẩm.");
+    const buys = await tx.select({ id: purchases.id, date: purchases.purchaseDate, quantity: purchases.quantity })
+      .from(purchases).where(and(eq(purchases.userId, userId), eq(purchases.productId, productId),
+        or(isNull(purchases.status), ne(purchases.status, "cancelled"))));
+    const sold = await tx.select({ id: sales.id, date: sales.saleDate, quantity: sales.quantity })
+      .from(sales).where(and(eq(sales.userId, userId), eq(sales.productId, productId)));
+    return productStockHistory(product.quantity, [
+      ...buys.map(row => ({ ...row, kind: "purchase" as const })),
+      ...sold.map(row => ({ ...row, kind: "sale" as const })),
+    ]);
+  }, { isolationLevel: "repeatable read" });
+}
+
 
 /**
  * Writes the purchases-ledger row for a buy-in that arrived through the
