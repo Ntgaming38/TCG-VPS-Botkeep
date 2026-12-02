@@ -1401,8 +1401,14 @@ export async function updateSale(userId: number, data: {
     const totalRevenue = newTotalSalePrice;
     const newUnitSalePrice = newQty > 0 ? newTotalSalePrice / newQty : newTotalSalePrice;
     const totalCost = Number(sale.fee || 0) + Number(sale.shippingFee || 0) + Number(sale.otherCost || 0);
-    const costBasis = Number(product.buyPrice) * newQty;
-    const profit = totalRevenue - totalCost - costBasis;
+    // The recorded revenue, fees and profit already encode the original cost.
+    // This also works for sales created before historical-cost edits were supported.
+    const originalRevenue = Number(sale.totalRevenue);
+    const originalProfit = Number(sale.profit);
+    const historicalCost = originalRevenue - totalCost - originalProfit;
+    const profit = newQty === oldQty
+      ? originalProfit + (totalRevenue - originalRevenue)
+      : totalRevenue - totalCost - (historicalCost / oldQty) * newQty;
 
     // Update product quantity
     if (isDamaged) {

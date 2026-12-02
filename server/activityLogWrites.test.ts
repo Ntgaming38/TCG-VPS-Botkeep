@@ -240,3 +240,12 @@ describe("bảo toàn kho khi sửa hoặc gửi lại giao dịch", () => {
     expect(state.updateValues).toContainEqual(expect.objectContaining({ isDamaged: 1, note: "đã giao" }));
   });
 });
+
+it("keeps the sale-time cost after inventory is repriced", async () => {
+  process.env.DATABASE_URL = "mysql://mock";
+  const changedProduct = { ...product, buyPrice: "18000" };
+  state.selectResponses = [[sale], [changedProduct]];
+  expect((await updateSale(1, { saleId: sale.id, note: "đã giao" })).profit).toBe(10000);
+  state.selectResponses = [[sale], [changedProduct]];
+  expect((await updateSale(1, { saleId: sale.id, quantity: 1, salePrice: 18000 })).profit).toBe(8000);
+});

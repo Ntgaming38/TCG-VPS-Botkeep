@@ -1,3 +1,4 @@
+import { retryFailedBackups } from "./backupScheduler";
 import { eq } from "drizzle-orm";
 import {
   chyusenMonitorConfig,
@@ -208,8 +209,10 @@ export async function runDueAutoSyncJobs(now: Date = new Date()): Promise<void> 
 
 /** Starts the scheduler: one immediate catch-up pass, then a steady tick. */
 export function startInternalScheduler(): NodeJS.Timeout {
+  void retryFailedBackups().catch(error => console.error("[Backup retry]", error));
   void runDueAutoSyncJobs();
   const timer = setInterval(() => {
+    void retryFailedBackups().catch(error => console.error("[Backup retry]", error));
     void runDueAutoSyncJobs();
   }, SCHEDULER_TICK_MS);
   timer.unref?.();
