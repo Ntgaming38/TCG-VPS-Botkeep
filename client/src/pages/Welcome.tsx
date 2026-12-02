@@ -1,3 +1,4 @@
+import { version as appVersion } from "../../../package.json";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
@@ -120,7 +121,7 @@ export default function Welcome() {
                 Next-Gen Trading Card
               </span>
               <span className="text-[10px] sm:text-xs font-black tracking-wider text-yellow-400 px-2.5 py-0.5 rounded-full bg-yellow-400/15 border border-yellow-400/35 backdrop-blur-sm">
-                v1.2
+                v{appVersion}
               </span>
             </div>
           </motion.div>

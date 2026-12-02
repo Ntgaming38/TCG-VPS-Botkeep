@@ -158,6 +158,8 @@ Mẫu đầy đủ: `.env.example`. **Không commit .env thật.**
 
 ## 10. Quy trình làm việc & deploy
 
+Mỗi bản phát hành sửa lỗi tăng số PATCH một lần (ví dụ `1.2.1` → `1.2.2`). Dùng `npm version patch --no-git-tag-version` để cập nhật package và lockfile. Trong cùng bản vá, thêm mục mới nhất ở đầu `CHANGELOG.md`, ghi ngày theo giờ Nhật, tình huống gây lỗi, cách sửa và tên test kiểm tra lại. Số phiên bản trên giao diện lấy từ `package.json`.
+
 1. Sửa code ngay trong repo này; chạy `npm test` + `npm run build` tại chỗ.
 2. Cả hai xanh → mới push GitHub (repo `Ntgaming38/TCG-VPS-Botkeep`).
    Khi chủ app đã ủy quyền "đẩy thẳng main" cho lần việc đó thì push thẳng main,

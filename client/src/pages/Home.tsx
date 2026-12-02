@@ -1,3 +1,4 @@
+import { version as appVersion } from "../../../package.json";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { startLogin } from "@/const";
@@ -83,7 +84,7 @@ export default function Home() {
 
           {/* Version text */}
           <p className="text-white/55 text-xs font-medium">
-            Phiên bản v1.2
+            Phiên bản v{appVersion}
           </p>
         </div>
       </div>
