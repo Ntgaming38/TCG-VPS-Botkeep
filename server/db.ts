@@ -1,3 +1,4 @@
+import type { Shipment } from "../shared/shipping";
 import { allocateYen, type ComboSale } from "../shared/comboSale";
 import { productStockHistory } from "../shared/productStockHistory";
 import { eq, and, like, sql, desc, inArray, asc, isNotNull, isNull, lt, ne, or, gte } from "drizzle-orm";
@@ -1538,6 +1539,7 @@ export async function listSales(userId: number, opts?: { search?: string; comboI
   const result = await db.select({
     id: sales.id,
     comboId: sales.comboId,
+    shipment: sales.shipment,
     productId: sales.productId,
     quantity: sales.quantity,
     salePrice: sales.salePrice,
@@ -1563,6 +1565,23 @@ export async function listSales(userId: number, opts?: { search?: string; comboI
     return result.filter((r: any) => r.productName?.toLowerCase().includes(opts.search!.toLowerCase()));
   }
   return result;
+}
+
+export async function saveShipment(userId: number, saleId: number, fields: Omit<Shipment, "updatedAt">, expected: string | null) {
+  return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
+    const [sale] = await db.select({ comboId: sales.comboId }).from(sales)
+      .where(and(eq(sales.userId, userId), eq(sales.id, saleId))).limit(1);
+    if (!sale) throw new Error("Không tìm thấy đơn bán.");
+    const order = and(eq(sales.userId, userId), sale.comboId ? eq(sales.comboId, sale.comboId) : eq(sales.id, saleId));
+    const rows = await db.select({ shipment: sales.shipment }).from(sales).where(order);
+    const latest = rows.reduce((time, row) => row.shipment && row.shipment.updatedAt > time ? row.shipment.updatedAt : time, "");
+    if ((latest || null) !== expected) throw new Error("Thông tin giao hàng đã thay đổi. Vui lòng mở lại đơn.");
+    const updatedAt = new Date(Math.max(Date.now(), latest ? Date.parse(latest) + 1 : 0)).toISOString();
+    await db.update(sales).set({ shipment: { ...fields, updatedAt } }).where(order);
+    return { updatedAt };
+  });
 }
 
 type SaleInput = {

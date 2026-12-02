@@ -296,6 +296,11 @@ async function main() {
       if (!CHECK_ONLY) await q("ALTER TABLE sales ADD comboId VARCHAR(36) NULL");
     }
 
+    if (!(await columnInfo("sales", "shipment"))) {
+      apply("Bổ sung thông tin giao hàng cho đơn bán");
+      if (!CHECK_ONLY) await q("ALTER TABLE sales ADD shipment JSON NULL");
+    }
+
     // 6. Drizzle migration journal
     console.log("6) Drizzle migration journal:");
     const journalFile = path.join(root, "drizzle", "meta", "_journal.json");

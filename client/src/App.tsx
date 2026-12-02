@@ -20,6 +20,7 @@ const Login = lazy(() => import("./pages/Login"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Products = lazy(() => import("./pages/Products"));
 const Purchases = lazy(() => import("./pages/Purchases"));
+const Shipping = lazy(() => import("./pages/Shipping"));
 const Sales = lazy(() => import("./pages/Sales"));
 const Inventory = lazy(() => import("./pages/Inventory"));
 const Marketplace = lazy(() => import("./pages/Marketplace"));
@@ -71,6 +72,7 @@ function Router() {
       <Route path={"/mua-hang"}>
         <ProtectedRoute component={Purchases} />
       </Route>
+      <Route path="/giao-hang"><ProtectedRoute component={Shipping} /></Route>
       <Route path={"/ban-hang"}>
         <ProtectedRoute component={Sales} />
       </Route>

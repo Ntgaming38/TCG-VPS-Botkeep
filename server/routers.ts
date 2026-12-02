@@ -1,3 +1,4 @@
+import { shipmentFields } from "../shared/shipping";
 import { comboSaleSchema } from "../shared/comboSale";
 import { consumeBackupUpload, discardUpload, stageBackupChunk } from "./backupUpload";
 import { RESTORE_CHUNK_LENGTH } from "../shared/dataBackupRestore";
@@ -539,6 +540,8 @@ export const appRouter = router({
   }),
 
   sales: router({
+    saveShipment: protectedProcedure.input(z.object({ saleId: z.number().int().positive(), fields: shipmentFields, expected: z.iso.datetime().nullable() }))
+      .mutation(({ ctx, input }) => db.saveShipment(ctx.user.id, input.saleId, input.fields, input.expected)),
     createCombo: protectedProcedure.input(comboSaleSchema)
       .mutation(({ ctx, input }) => db.createComboSale(ctx.user.id, input)),
     comboDetails: protectedProcedure.input(z.object({ id: z.uuid() }))
