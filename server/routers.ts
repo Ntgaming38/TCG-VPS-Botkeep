@@ -1,3 +1,4 @@
+import { comboSaleSchema } from "../shared/comboSale";
 import { consumeBackupUpload, discardUpload, stageBackupChunk } from "./backupUpload";
 import { RESTORE_CHUNK_LENGTH } from "../shared/dataBackupRestore";
 import { COOKIE_NAME, REMEMBERED_SESSION_MS } from "@shared/const";
@@ -538,6 +539,11 @@ export const appRouter = router({
   }),
 
   sales: router({
+    createCombo: protectedProcedure.input(comboSaleSchema)
+      .mutation(({ ctx, input }) => db.createComboSale(ctx.user.id, input)),
+    comboDetails: protectedProcedure.input(z.object({ id: z.uuid() }))
+      .query(({ ctx, input }) => db.listSales(ctx.user.id, { comboId: input.id })),
+
     list: protectedProcedure
       .input(z.object({ search: z.string().optional() }).optional())
       .query(({ ctx, input }) => db.listSales(ctx.user.id, input)),

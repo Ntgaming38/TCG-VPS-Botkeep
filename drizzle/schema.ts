@@ -274,6 +274,7 @@ export const offlineSaleReceipts = mysqlTable("offline_sale_receipts", {
 }, (t) => [uniqueIndex("offline_receipt_account_draft").on(t.userId, t.draftId)]);
 
 export const sales = mysqlTable("sales", {
+  comboId: varchar("comboId", { length: 36 }),
   isDamaged: int("isDamaged"),
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull(),

@@ -43,7 +43,7 @@ state.db = {
 vi.mock("drizzle-orm/mysql2", () => ({ drizzle: vi.fn(() => state.db) }));
 
 import {
-  createProduct, createPurchase, createSale, deleteProduct, deletePurchase, deleteSale,
+  createProduct, createPurchase, createSale, createComboSale, deleteProduct, deletePurchase, deleteSale,
   getProductSuggestions, listActivityLogs, updateProduct, updatePurchase, updateSale,
 } from "./db";
 
@@ -248,4 +248,20 @@ it("keeps the sale-time cost after inventory is repriced", async () => {
   expect((await updateSale(1, { saleId: sale.id, note: "đã giao" })).profit).toBe(10000);
   state.selectResponses = [[sale], [changedProduct]];
   expect((await updateSale(1, { saleId: sale.id, quantity: 1, salePrice: 18000 })).profit).toBe(8000);
+});
+
+it("aborts the same transaction when the second combo item is unavailable", async () => {
+  process.env.DATABASE_URL = "mysql://mock";
+  const transaction = vi.spyOn(state.db, "transaction");
+  state.selectResponses = [[], [product], [{ ...product, id:9, quantity:0 }]];
+  try {
+    await expect(createComboSale(1, {
+      requestId:crypto.randomUUID(), items:[{productId:8,quantity:1},{productId:9,quantity:1}],
+      total:12000, fee:0, shippingFee:210, otherCost:0, platform:"user",
+    })).rejects.toThrow("Số lượng hàng tốt không đủ");
+    expect(transaction).toHaveBeenCalledTimes(1);
+    await expect(transaction.mock.results[0].value).rejects.toThrow();
+  } finally {
+    transaction.mockRestore();
+  }
 });

@@ -291,6 +291,11 @@ async function main() {
       if (!CHECK_ONLY) await q("ALTER TABLE sales ADD isDamaged INT NULL");
     }
 
+    if (!(await columnInfo("sales", "comboId"))) {
+      apply("Bổ sung mã đơn combo");
+      if (!CHECK_ONLY) await q("ALTER TABLE sales ADD comboId VARCHAR(36) NULL");
+    }
+
     // 6. Drizzle migration journal
     console.log("6) Drizzle migration journal:");
     const journalFile = path.join(root, "drizzle", "meta", "_journal.json");

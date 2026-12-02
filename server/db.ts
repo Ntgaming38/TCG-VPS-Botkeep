@@ -1,3 +1,4 @@
+import { allocateYen, type ComboSale } from "../shared/comboSale";
 import { productStockHistory } from "../shared/productStockHistory";
 import { eq, and, like, sql, desc, inArray, asc, isNotNull, isNull, lt, ne, or, gte } from "drizzle-orm";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1531,11 +1532,12 @@ export async function deleteSale(userId: number, saleId: number) {
 
 // ========== SALES ==========
 
-export async function listSales(userId: number, opts?: { search?: string }) {
+export async function listSales(userId: number, opts?: { search?: string; comboId?: string }) {
   const db = await getDb();
   if (!db) return [];
   const result = await db.select({
     id: sales.id,
+    comboId: sales.comboId,
     productId: sales.productId,
     quantity: sales.quantity,
     salePrice: sales.salePrice,
@@ -1554,7 +1556,7 @@ export async function listSales(userId: number, opts?: { search?: string }) {
     productType: products.type,
   }).from(sales)
     .leftJoin(products, eq(sales.productId, products.id))
-    .where(eq(sales.userId, userId))
+    .where(and(eq(sales.userId, userId), opts?.comboId ? eq(sales.comboId, opts.comboId) : undefined))
     .orderBy(desc(sales.saleDate));
 
   if (opts?.search) {
@@ -1563,11 +1565,39 @@ export async function listSales(userId: number, opts?: { search?: string }) {
   return result;
 }
 
-export async function createSale(userId: number, data: {
+type SaleInput = {
   productId: number; quantity: number; salePrice: number; isDamaged?: boolean; draftId?: string; // salePrice = TOTAL sale price for the lot
   platform?: string; saleLocation?: string | null; fee?: number; shippingFee?: number; otherCost?: number; note?: string;
-}) {
+};
+
+export async function createSale(userId: number, data: SaleInput) {
+  return withAccountWrite(userId, () => recordSale(userId, data));
+}
+
+export async function createComboSale(userId: number, input: ComboSale) {
   return withAccountWrite(userId, async () => {
+    const db = await getDb();
+    if (!db) throw new Error("Database not available");
+    const key = "combo:" + input.requestId;
+    const [existing] = await db.select().from(offlineSaleReceipts)
+      .where(and(eq(offlineSaleReceipts.userId, userId), eq(offlineSaleReceipts.draftId, key))).limit(1);
+    if (existing) return { profit: Number(existing.profit) };
+    const quantities = input.items.map(item => item.quantity);
+    const amounts = [input.total, input.fee, input.shippingFee, input.otherCost].map(n => allocateYen(n, quantities));
+    let profit = 0;
+    const saleDate = new Date();
+    for (let i = 0; i < input.items.length; i++) {
+      const item = input.items[i];
+      const result = await recordSale(userId, { ...item, platform: input.platform, salePrice: amounts[0][i],
+        fee: amounts[1][i], shippingFee: amounts[2][i], otherCost: amounts[3][i] }, input.requestId, saleDate);
+      profit += result.profit;
+    }
+    await db.insert(offlineSaleReceipts).values({ userId, draftId: key, profit: String(profit) });
+    return { profit };
+  });
+}
+
+async function recordSale(userId: number, data: SaleInput, comboId?: string, saleDate?: Date) {
     const db = await getDb();
     if (!db) throw new Error("Database not available");
 
@@ -1610,6 +1640,7 @@ export async function createSale(userId: number, data: {
       shippingFee: String(data.shippingFee || 0),
       otherCost: String(data.otherCost || 0),
       profit: String(profit),
+      comboId, saleDate,
       isDamaged: data.isDamaged ? 1 : 0,
       note: data.isDamaged ? `[HÀNG HỎNG] ${data.note || ''}`.trim() : (data.note || null),
     });
@@ -1649,7 +1680,6 @@ export async function createSale(userId: number, data: {
 
     if (data.draftId) await db.insert(offlineSaleReceipts).values({ userId, draftId: data.draftId, profit: String(profit) });
     return { profit };
-  });
 }
 
 // ========== DASHBOARD ==========

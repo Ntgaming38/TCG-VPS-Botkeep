@@ -1,3 +1,4 @@
+import { ComboDetails, ComboSaleDialog } from "@/components/ComboSaleDialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,7 @@ export default function Sales() {
   const { data: recentSaleLocations = [] } = trpc.saleLocations.recent.useQuery();
 
   const invalidateAll = () => {
+    utils.sales.comboDetails.invalidate();
     utils.sales.list.invalidate();
     utils.products.list.invalidate();
     utils.products.inStock.invalidate();
@@ -253,6 +255,7 @@ export default function Sales() {
           <h1 className="text-2xl font-bold text-foreground">Bán Hàng</h1>
           <p className="text-muted-foreground text-sm mt-1">Quản lý giao dịch bán hàng</p>
         </div>
+        <div className="flex flex-wrap justify-end gap-2"><ComboSaleDialog products={inventoryProducts ?? []} online={online} onSaved={invalidateAll} />
         <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
           <DialogTrigger asChild>
             <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
@@ -384,7 +387,7 @@ export default function Sales() {
               </Button>
             </div>
           </DialogContent>
-        </Dialog>
+        </Dialog></div>
         <AlertDialog open={deleteSaleLocationId !== null} onOpenChange={(open) => !open && setDeleteSaleLocationId(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Xóa nơi bán tự thêm?</AlertDialogTitle><AlertDialogDescription>Nơi bán sẽ bị bỏ khỏi gợi ý. Lịch sử giao dịch bán cũ không bị thay đổi.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Hủy</AlertDialogCancel><AlertDialogAction className="bg-red-600 hover:bg-red-700" disabled={deleteSavedSaleLocation.isPending} onClick={() => deleteSaleLocationId && deleteSavedSaleLocation.mutate({ id: deleteSaleLocationId })}>Xóa nơi bán</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
       </div>
 
@@ -452,6 +455,7 @@ export default function Sales() {
                       <TrendingUp className="h-5 w-5 text-green-400" />
                     </div>
                     <div>
+                      {sale.comboId && <ComboDetails id={sale.comboId} />}
                       <p className="font-medium text-sm">{sale.productName || 'Sản phẩm'}</p>
                       <p className="text-xs text-muted-foreground flex items-center gap-2">
                         <Calendar className="h-3 w-3" />

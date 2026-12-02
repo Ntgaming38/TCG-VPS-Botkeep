@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.3 — 2026-12-03
+
+Bán hàng hỗ trợ đơn combo nhiều sản phẩm với một tổng giá và phí chung. Doanh thu và phí phân bổ theo số lượng đến từng yên. Các dòng được ghi trong cùng transaction và liên kết bằng mã combo. Trước khi triển khai, áp dụng migration `0048_combo_sales.sql`. Kiểm thử phân bổ và chọn trùng sản phẩm trong `server/comboSale.test.ts`.
+
 ## 1.2.2 — 2026-12-03
 
 Trong Kho hàng và Sản phẩm, chạm số lượng để xem các đơn mua/bán, mức tăng giảm và liên kết đến đơn gốc. Khi sổ khớp với tồn hiện tại, mỗi dòng hiển thị tồn sau giao dịch. Kiểm thử thứ tự và tồn chưa đối chiếu trong `server/productStockHistory.test.ts`.
