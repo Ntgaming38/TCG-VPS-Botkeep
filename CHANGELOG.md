@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.5 — 2026-12-03
+
+Link pack mặc định của SNKRDUNK luôn trả ¥1,000 — đó không phải giá thị trường thật của pack, nhưng luồng đồng bộ giá trước đây ghi thẳng ¥1,000 làm giá thị trường, làm sai giá trị kho của mọi pack đã đồng bộ. Nay khi SNKRDUNK trả đúng ¥1,000 cho sản phẩm loại pack, app để giá thị trường là 0; giá pack thấp hơn hoặc cao hơn ¥1,000 vẫn được ghi làm giá thị trường như thường. Box và card không thay đổi. `server/snkrdunkPackDefaultPrice.test.ts` kiểm tra quy tắc giá mặc định của pack.
+
 ## 1.2.4 — 2026-12-03
 
 Thêm Quản lý hàng đang giao cho đơn lẻ và combo, với hạn gửi, đơn vị vận chuyển, mã vận đơn và ba trạng thái. Đơn cũ chỉ xuất hiện khi người dùng chọn theo dõi. Áp dụng migration `0049_shipping.sql` sau migration combo. `server/shipping.test.ts` kiểm tra gộp combo, giữ riêng đơn lẻ và xác thực hạn gửi.

@@ -13,7 +13,7 @@ import { isMissingLocalUploadImage } from './storage';
 import { summarizeCardRarityQuantities } from '../shared/cardRarity';
 import { sortProductsByRecentPurchase } from '../shared/productRecentOrder';
 import { formatRemainingTime, getChyusenTimeState, getChyusenUrgency } from './chyusenUtils';
-import { resolveMarketplacePriceUpdate } from '../shared/marketplaceAutoSync';
+import { isSnkrdunkPackDefaultPrice, resolveMarketplacePriceUpdate } from '../shared/marketplaceAutoSync';
 import { processMarketplaceAutoSyncBatch } from './marketplaceAutoSyncBatch';
 import { processMarketplaceManualSyncBatch } from './marketplaceManualSyncBatch';
 import { persistMarketplacePriceIfValid } from './marketplacePricePersistence';
@@ -818,6 +818,22 @@ export async function syncSnkrdunkPriceForProduct(id: number, userId: number) {
         // (falling back to the source URL) instead of another dead path.
         sourceImage = (await tryWhitenAndStore(sourceImage, { kind: "products", userId, id }, 0.15)) ?? sourceImage;
       }
+    }
+    if (isSnkrdunkPackDefaultPrice(product.type, result.price)) {
+      // Link pack mặc định của SNKRDUNK luôn trả ¥1,000 — đó không phải giá thị
+      // trường thật của pack, nên để giá thị trường là 0 thay vì ghi ¥1,000.
+      const syncedAt = new Date();
+      await db.update(products)
+        .set({ marketPrice: "0", snkrdunkLastSyncedAt: syncedAt, ...(sourceImage ? { image: sourceImage } : {}) })
+        .where(and(eq(products.id, id), eq(products.userId, userId)));
+      if (Number(product.marketPrice || 0) !== 0) {
+        await db.insert(priceHistory).values({ productId: id, oldPrice: product.marketPrice, newPrice: "0", source: "snkrdunk_auto" });
+      }
+      await db.update(marketplaceSyncErrors)
+        .set({ resolvedAt: syncedAt })
+        .where(and(eq(marketplaceSyncErrors.userId, userId), eq(marketplaceSyncErrors.productId, id), isNull(marketplaceSyncErrors.resolvedAt)));
+      await db.insert(activityLogs).values({ userId, action: "snkrdunk_price_synced", description: `Đồng bộ giá SNKRDUNK: ${product.name} - link pack trả giá mặc định ¥1,000 nên để giá thị trường là 0`, entityType: "product", entityId: id });
+      return { productId: id, productName: product.name, marketPrice: 0, snkrdunkLastSyncedAt: syncedAt, snkrdunkUrl: product.snkrdunkUrl, image: sourceImage || product.image };
     }
     const priceDecision = resolveMarketplacePriceUpdate(product.marketPrice, result.price);
     const persisted = await persistMarketplacePriceIfValid(product.marketPrice, result.price, async (nextPrice) => {
