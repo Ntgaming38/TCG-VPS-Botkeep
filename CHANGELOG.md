@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.11 — 2026-12-05
+
+Sửa lỗi vỡ bố cục toàn app sau bản 1.2.10 (chủ app chụp màn hình báo về): tiêu đề và nhãn thống kê bị bóp thành cột hẹp, chữ xuống dòng từng từ một, thanh tab dưới chạy lên đầu màn hình. Nguyên nhân: rule gốc `.u041` trong lucian-khung-app.css khai `position: relative` và `display` — CSS không nằm trong layer thắng utility đã layer hoá của Tailwind, nên nó đè class `fixed` và `md:hidden` của thanh tab dưới. Thanh tab thành một flex item thường của hàng sidebar wrapper và ép SidebarInset (toàn bộ nội dung trang) xuống gần 0px chiều rộng. Nay bỏ position/display khỏi rule `.u041` và `.lx-khung.u041` — các phần tử con của thanh tab đều position absolute và neo theo chính `fixed` của thanh. Tăng APP_SHELL_CACHE lên v13 để app đã cài bỏ bộ đệm cũ ngay. `server/tabBarPositionGuard.test.ts` khoá lỗi này: rule .u041 không được khai position/display, và host thanh tab phải giữ class fixed.
+
 ## 1.2.10 — 2026-12-05
 
 Hoàn tất chương trình thiết kế lại: Bốc thăm, Lịch sử bốc thăm, Thống kê, Báo cáo, Khung app (sidebar có viên highlight trượt, thanh tab dưới dạng bong bóng trượt) và Hàng đang giao theo mẫu lucian đã duyệt. Trang Đăng nhập giữ nguyên giao diện, chỉ thêm hiệu ứng chuyển động cho nút gửi/nhãn/tab và thiết kế lại ô OTP thành 6 ô nhập trên cùng state otpCode như chủ app yêu cầu. Welcome và Chọn dòng thẻ giữ nguyên theo quyết định của chủ app. Khẳng định tab đang chọn trong `server/mobileUiUpgrade.test.ts` cập nhật theo marker bong bóng u041-bub mới.
