@@ -63,7 +63,10 @@ describe("Shop SNKR grid and detail navigation", () => {
   it("orders grid controls as sync, edit, then a red delete action with confirmation", () => {
     expect(homeSource).toContain("onDelete={() => setDeleteConfirmItem(item)}");
     expect(homeSource).toContain("Xóa sản phẩm theo dõi?");
-    expect(homeSource).toContain("border-red-500/55 bg-red-950/35");
+    expect(homeSource).toContain('className="lx-del"');
+    const shopSnkrCss = readFileSync(resolve(root, "client/src/styles/lucian-shop-snkr.css"), "utf8");
+    expect(shopSnkrCss).toContain("button.lx-del");
+    expect(shopSnkrCss).toContain("var(--ux-danger)");
     const syncControl = homeSource.indexOf("aria-label={`Đồng bộ ${displayName}`}");
     const editControl = homeSource.indexOf("aria-label={`Sửa ${displayName}`}");
     const deleteControl = homeSource.indexOf("aria-label={`Xóa ${displayName}`}");

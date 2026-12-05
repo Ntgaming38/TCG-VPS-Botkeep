@@ -1,0 +1,140 @@
+/* Lucian UX/UI ports for the Trash page (Thùng rác).
+   Elements: #433 (checkbox), #470 (list rows), #436 (delete confirmation icon).
+   Token mapping: every --ux-* token points at the app's own theme variables,
+   scoped to the page wrapper .lx-trash (light) and .dark .lx-trash (dark). */
+
+.lx-trash {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--muted);
+  --ux-surface-3: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--secondary-foreground);
+  --ux-ink-3: var(--muted-foreground);
+  --ux-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --ux-line-2: color-mix(in srgb, var(--foreground) 18%, transparent);
+  --ux-accent: var(--primary);
+  --ux-accent-2: var(--chart-2);
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ux-accent-ink: var(--primary-foreground);
+  --ux-mint: #119C72;
+  --ux-warn: #D6731E;
+  --ux-danger: var(--destructive);
+  --ux-shadow: rgba(40, 30, 80, .14);
+  --ux-shadow-strong: rgba(40, 30, 80, .3);
+  --ux-grad: linear-gradient(120deg, var(--primary), var(--chart-2) 55%, var(--ux-mint));
+  --ux-ease: cubic-bezier(.2, .8, .2, 1);
+  --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
+}
+.dark .lx-trash {
+  --ux-mint: #7EE8C0;
+  --ux-warn: #FFB26B;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ux-shadow: rgba(0, 0, 0, .45);
+  --ux-shadow-strong: rgba(0, 0, 0, .72);
+}
+
+/* Lucian .ux base rules (font follows the app font via inherit). */
+.lx-trash.ux, .lx-trash .ux, .lx-trash.ux *, .lx-trash .ux *, .lx-trash.ux *::before, .lx-trash .ux *::before, .lx-trash.ux *::after, .lx-trash .ux *::after { box-sizing: border-box; }
+.lx-trash .ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -.01em;
+  -webkit-tap-highlight-color: transparent;
+}
+.lx-trash .ux :focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .lx-trash .ux, .lx-trash .ux *, .lx-trash .ux *::before, .lx-trash .ux *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Type filter chips (demo page bits, prefixed to avoid collisions). */
+.lx-trash .lx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lx-trash .lx-chip { height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--ux-line-2); background: var(--ux-surface); font-size: 12px; font-weight: 650; color: var(--ux-ink-2); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.lx-trash .lx-chip.on { background: var(--ux-ink); color: var(--ux-page); border-color: transparent; }
+.lx-trash .lx-chip i { font-style: normal; font-size: 10.5px; font-weight: 800; background: var(--ux-surface-2); border-radius: 999px; padding: 1px 6px; }
+.lx-trash .lx-chip.on i { background: rgba(255, 255, 255, .18); color: inherit; }
+.lx-trash .lx-chip:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px; }
+
+/* Lucian UX/UI Prompt #433 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#433 */
+/* Checkbox control (switch part of #433 is used on the Settings page). */
+.u433-row{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:550;letter-spacing:-.01em;cursor:pointer;-webkit-user-select:none;user-select:none}
+.u433-in{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.u433-cb{position:relative;flex:none;width:26px;height:26px;display:grid;place-items:center;background:var(--ux-surface);box-shadow:inset 0 0 0 1.75px var(--ux-line-2);transition:background-color .2s var(--ux-ease),box-shadow .2s var(--ux-ease);border-radius:8px;color:var(--ux-accent-ink)}
+.u433-cb svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.u433-cb path{stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .12s var(--ux-ease)}
+.u433-in:checked+.u433-cb{background:var(--ux-accent);box-shadow:inset 0 0 0 1.75px var(--ux-accent);animation:u433-bounce .5s cubic-bezier(.3,1.6,.5,1)}
+.u433-in:checked+.u433-cb path{stroke-dashoffset:0;transition:stroke-dashoffset .32s var(--ux-ease) .08s}
+@keyframes u433-bounce{0%{transform:scale(.8)}45%{transform:scale(1.14)}100%{transform:none}}
+.u433-in:focus-visible+span{outline:2px solid var(--ux-accent);outline-offset:3px}
+.lx-trash .u433-in:disabled+.u433-cb{opacity:.45}
+
+/* Lucian UX/UI Prompt #470 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#470 */
+/* List + rows. The demo's 5s Undo pill is not ported: the app restores
+   immediately through its mutation (with a toast), so the container does
+   not need the pill's bottom space. */
+.u470{position:relative;width:100%;display:flex;flex-direction:column;padding-bottom:64px}
+.lx-trash .u470{padding-bottom:0}
+.u470-cd{width:100%;padding:6px;border-radius:20px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line),0 22px 44px -24px var(--ux-shadow-strong),0 2px 6px -2px var(--ux-shadow)}
+.u470-ls{margin:0;padding:0;list-style:none}
+.u470-r{display:grid;grid-template-rows:1fr;transition:grid-template-rows .42s cubic-bezier(.65,0,.35,1) .12s}
+.u470-r>div{min-height:0;overflow:hidden}
+.u470-in{position:relative;display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 6px 6px 9px;border-radius:14px;transition:transform .32s var(--ux-ease),opacity .22s var(--ux-ease),background-color .2s}
+.u470-in:hover{background:var(--ux-surface-2)}
+.u470-r+.u470-r .u470-in::before{content:"";position:absolute;left:52px;right:10px;top:0;height:1px;background:var(--ux-line)}
+.u470-r.is-gone{grid-template-rows:0fr}
+.u470-r.is-gone .u470-in{transform:translateX(-46px) scale(.96);opacity:0}
+.u470-r.is-back{transition:grid-template-rows .4s cubic-bezier(.2,.8,.2,1)}
+.u470-r.is-back .u470-in{transition:transform .62s cubic-bezier(.34,1.56,.64,1) .08s,opacity .3s var(--ux-ease) .08s,background-color .2s}
+.u470-ic{flex:none;position:relative;width:32px;height:38px;border-radius:7px 11px 7px 7px;display:grid;place-items:end center;padding-bottom:6px;font-style:normal;font-size:8.5px;font-weight:800;letter-spacing:.03em;color:#FFFFFF;background:var(--u470-c)}
+.u470-ic::before{content:"";position:absolute;right:0;top:0;width:10px;height:10px;border-radius:0 11px 0 4px;background:rgba(255,255,255,.35)}
+.u470-tx{flex:1;min-width:0}
+.u470-tx b{display:block;font-size:13.5px;font-weight:620;letter-spacing:-.01em;line-height:1.3}
+.u470-tx small{display:block;margin-top:2px;font-size:11.5px;color:var(--ux-ink-3);line-height:1.35}
+.u470-res{flex:none;height:34px;padding:0 13px;border:0;border-radius:999px;background:var(--ux-accent);color:#fff;font-size:12.5px;font-weight:700;box-shadow:0 8px 16px -10px var(--ux-accent);transition:transform .35s var(--ux-spring);cursor:pointer}
+.u470-res:active{transform:scale(.94)}
+.u470-res:disabled{opacity:.55;cursor:default}
+.u470 .u470-res:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+.lx-trash .u470-r.is-selected .u470-in{background:var(--ux-accent-soft)}
+
+/* Lucian UX/UI Prompt #436 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#436 */
+/* Delete confirmation. In the app the confirmation lives inside the Radix
+   AlertDialog (which keeps the typed-confirmation flow); the port uses the
+   element's animated trash icon tile at the top of the dialog. */
+.u436{position:relative;width:100%;display:grid;place-items:center;padding:4px 0}
+.u436-d{width:296px;padding:22px 22px 20px;border-radius:20px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line-2),0 28px 56px -24px var(--ux-shadow-strong),0 4px 12px -4px var(--ux-shadow);outline:none;transition:transform .55s cubic-bezier(.3,1.45,.5,1),opacity .3s var(--ux-ease)}
+.u436.is-gone .u436-d{transform:translateY(10px) scale(.92);opacity:0;transition:transform .32s cubic-bezier(.5,0,.75,0),opacity .26s var(--ux-ease)}
+.u436.is-pre .u436-d{transform:translateY(14px) scale(.9);opacity:0;transition:none}
+.u436-ic{width:60px;height:60px;margin-bottom:16px;border-radius:18px;display:grid;place-items:center;background:color-mix(in srgb,var(--ux-danger) 12%,transparent);color:var(--ux-danger)}
+.u436-ic svg{width:38px;height:38px;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.u436-ic .lid{transform-box:view-box;transform-origin:6px 9.5px}
+.u436-ic .bd{transform-box:view-box;transform-origin:16px 27px}
+.u436-ic .doc{opacity:0}
+.u436-ic .doc path{fill:var(--ux-surface);stroke:currentColor;stroke-width:1.5}
+.u436.is-del .u436-ic .lid{animation:u436-lid 1.25s cubic-bezier(.3,1.3,.5,1)}
+.u436.is-del .u436-ic .doc{animation:u436-doc 1.25s cubic-bezier(.5,0,.6,1)}
+.u436.is-del .u436-ic .bd{animation:u436-bd 1.25s ease-out}
+.u436.is-del .u436-ic{animation:u436-tile 1.25s ease-out}
+@keyframes u436-lid{0%{transform:none}22%,58%{transform:rotate(-38deg)}74%{transform:rotate(7deg)}86%,100%{transform:none}}
+@keyframes u436-doc{0%,14%{opacity:0;transform:translateY(-14px) rotate(-8deg)}26%{opacity:1;transform:translateY(-12px) rotate(-4deg)}52%{opacity:1;transform:translateY(9px) rotate(0)}60%,100%{opacity:1;transform:translateY(14px)}}
+@keyframes u436-bd{0%,72%{transform:none}80%{transform:scale(1.07,.9)}90%{transform:scale(.97,1.04)}100%{transform:none}}
+@keyframes u436-tile{0%,74%{transform:none}80%{transform:translateY(2px)}90%{transform:translateY(-1px)}100%{transform:none}}
+.u436-d h3{margin:0;font-size:17px;font-weight:700;letter-spacing:-.025em}
+.u436-d p{margin:6px 0 20px;font-size:13px;line-height:1.55;color:var(--ux-ink-2)}
+.u436-bs{display:flex;gap:8px}
+.u436-bs button{flex:1;height:42px;border:0;border-radius:12px;font-size:14px;font-weight:650;transform:scale(var(--k,1));transition:transform .45s cubic-bezier(.34,1.7,.5,1),background-color .15s,opacity .2s}
+.u436-bs button:active:not([aria-disabled="true"]){--k:.94;transition:transform .1s var(--ux-ease)}
+.u436-no{background:transparent;box-shadow:inset 0 0 0 1px var(--ux-line-2);color:var(--ux-ink)}
+.u436-no:hover:not([aria-disabled="true"]){background:color-mix(in srgb,var(--ux-ink) 6%,transparent)}
+.u436-ok{background:#D9304A;background:light-dark(#D9304A,#E5484D);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.u436-ok:hover:not([aria-disabled="true"]){background:#C2253E;background:light-dark(#C2253E,#EC5D61)}
+.u436-bs button[aria-disabled="true"]{cursor:default}
+.u436-no[aria-disabled="true"]{opacity:.45}
+.u436 .u436-no:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+.u436 .u436-ok:focus-visible{outline:2px solid #D9304A;outline:2px solid light-dark(#D9304A,#FF8A93);outline-offset:2px}
+.u436-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

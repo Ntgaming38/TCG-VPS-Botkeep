@@ -1,0 +1,210 @@
+/* Lucian UX/UI ports for the Chyusen (Bốc thăm) page.
+   Tokens: the --ux-* names the Lucian elements read are defined here by pointing
+   them at the app's own theme variables (client/src/index.css), scoped under the
+   page wrapper .lx-chyusen so nothing leaks to other pages. The .dark copy
+   only overrides the tokens that need theme-specific fixed values (semantic
+   colours and shadows the app variables do not provide). */
+
+/* Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039 */
+/* Lucian UX/UI Prompt #440 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#440 */
+
+.lx-chyusen {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--muted);
+  --ux-surface-3: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--muted-foreground);
+  --ux-ink-3: color-mix(in srgb, var(--muted-foreground) 72%, var(--background));
+  --ux-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --ux-line-2: color-mix(in srgb, var(--foreground) 17%, transparent);
+  --ux-accent: var(--primary);
+  --ux-accent-2: #2f8fe0;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ux-accent-ink: var(--primary-foreground);
+  --ux-mint: #119c72;
+  --ux-warn: #d6731e;
+  --ux-danger: #d93a55;
+  --ux-shadow: rgba(40, 30, 80, 0.14);
+  --ux-shadow-strong: rgba(40, 30, 80, 0.3);
+  --ux-grad: linear-gradient(120deg, #7b61ff, #3d8bff 55%, #1fb89a);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.dark .lx-chyusen {
+  --ux-accent-2: #7db4ff;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ux-mint: #7ee8c0;
+  --ux-warn: #ffb26b;
+  --ux-danger: #ff7d8c;
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+  --ux-grad: linear-gradient(120deg, #b7a4ff, #7db4ff 55%, #a5f2d3);
+}
+
+/* .ux base rules (from the Lucian tokens file), scoped to this page.
+   The project has its own font, so .ux inherits it. */
+.lx-chyusen .ux,
+.lx-chyusen .ux *,
+.lx-chyusen .ux *::before,
+.lx-chyusen .ux *::after {
+  box-sizing: border-box;
+}
+.lx-chyusen .ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.lx-chyusen .ux :is(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+.lx-chyusen .ux button {
+  cursor: pointer;
+}
+.lx-chyusen .ux :focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-chyusen .ux,
+  .lx-chyusen .ux *,
+  .lx-chyusen .ux *::before,
+  .lx-chyusen .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* #039 Sliding pill tabs — CSS as adapted in the approved demo (full-width
+   root, 12.5px tab labels), except:
+   - the sliding panel/list stage is not ported: the tab content is the page's
+     own entry-card list below, so .u039-panel/.u039-list/.u039-row/.u039-art
+     are omitted;
+   - Port adaptation: the real page has 11 status filters (the demo showed 4),
+     so the tab bar scrolls horizontally and tabs keep their natural width
+     instead of flexing to equal shares. The pill is positioned from the
+     active tab's measured geometry, as in the original element's script. */
+.lx-chyusen .u039 { position: relative; width: 100% }
+.lx-chyusen .u039-tabs { position: relative; display: flex; padding: 5px; border-radius: 999px; background: var(--ux-surface); box-shadow: 0 0 0 1px var(--ux-line); overflow-x: auto; scrollbar-width: none }
+.lx-chyusen .u039-tabs::-webkit-scrollbar { display: none }
+.lx-chyusen .u039-pill { position: absolute; left: 0; top: 5px; bottom: 5px; width: var(--w, 80px); border-radius: 999px; background: var(--ux-ink); transform: translateX(var(--x, 5px)); box-shadow: 0 8px 16px -10px var(--ux-shadow-strong); transition: transform 0.5s var(--ux-spring), width 0.5s var(--ux-spring) }
+.lx-chyusen .u039-tab { position: relative; flex: 0 0 auto; height: 42px; border: 0; padding: 0 12px; border-radius: 999px; background: none; font-size: 12.5px; font-weight: 680; color: var(--ux-ink-2); white-space: nowrap; transition: color 0.35s var(--ux-ease) }
+.lx-chyusen .u039-tab[aria-selected="true"] { color: var(--ux-page) }
+.lx-chyusen .u039-tab:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px }
+
+/* Page blocks in the demo's language (custom, lucian tokens): alert strip,
+   today-results card, entry cards, badges, date boxes, banners, pill actions. */
+.lx-chyusen .alert-strip { display: flex; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--ux-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ux-accent) 25%, transparent); font-size: 12.5px; line-height: 1.55; color: var(--ux-ink-2) }
+.lx-chyusen .alert-strip strong { color: var(--ux-accent) }
+.lx-chyusen .alert-strip i { width: 8px; height: 8px; border-radius: 50%; background: var(--ux-accent); flex: none; margin-top: 5px }
+.lx-chyusen .alert-strip p { margin: 0 }
+
+.lx-chyusen .today-card { padding: 14px; border-radius: 18px; background: color-mix(in srgb, #8b6cff 10%, var(--ux-surface)); box-shadow: 0 0 0 1px color-mix(in srgb, #8b6cff 35%, transparent) }
+.lx-chyusen .today-card h2 { margin: 0; font-size: 15px; font-weight: 850; letter-spacing: -0.02em; color: #7c5cfc }
+.dark .lx-chyusen .today-card h2 { color: #b7a4ff }
+.lx-chyusen .today-card p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ux-ink-2); font-weight: 550 }
+.lx-chyusen .today-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 11px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, #8b6cff 40%, transparent); background: var(--ux-surface); color: var(--ux-ink); font-size: 13px; font-weight: 750; text-align: left; cursor: pointer }
+.lx-chyusen .today-pick .tp-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lx-chyusen .today-pick .tp-shop { font-size: 11.5px; font-weight: 700; color: var(--ux-ink-3); white-space: nowrap }
+
+.lx-chyusen .ecard { background: var(--ux-surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--ux-line); padding: 14px; animation: lx-chyusen-card-in 0.5s var(--ux-ease) both; animation-delay: calc(var(--i, 0) * 45ms) }
+.lx-chyusen .ecard.is-overdue { box-shadow: 0 0 0 1px var(--ux-danger), 0 0 22px rgba(248, 113, 113, 0.25) }
+@keyframes lx-chyusen-card-in { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .lx-chyusen .ecard { animation: none } }
+.lx-chyusen .ecard-top { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between }
+.lx-chyusen .ecard h3 { margin: 0; font-size: 15.5px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3 }
+.lx-chyusen .ecard-title-btn { display: block; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer }
+.lx-chyusen .badges { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; flex: none }
+.lx-chyusen .bdg { padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap }
+.lx-chyusen .t-blue { background: color-mix(in srgb, var(--ux-accent-2) 14%, transparent); color: var(--ux-accent-2) }
+.lx-chyusen .t-mint { background: color-mix(in srgb, var(--ux-mint) 14%, transparent); color: var(--ux-mint) }
+.lx-chyusen .t-warn { background: color-mix(in srgb, var(--ux-warn) 16%, transparent); color: var(--ux-warn) }
+.lx-chyusen .t-violet { background: color-mix(in srgb, #8b6cff 16%, transparent); color: #7c5cfc }
+.dark .lx-chyusen .t-violet { color: #b7a4ff }
+.lx-chyusen .t-gold { background: rgba(217, 164, 4, 0.16); color: #a97e06 }
+.dark .lx-chyusen .t-gold { color: #e9c46a }
+.lx-chyusen .t-grey { background: var(--ux-surface-2); color: var(--ux-ink-2) }
+.lx-chyusen .t-red { background: var(--ux-accent-soft); color: var(--ux-accent) }
+.lx-chyusen .ecard-top p { margin: 5px 0 0; font-size: 12px; color: var(--ux-ink-3); font-weight: 600 }
+.lx-chyusen .edates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px }
+.lx-chyusen .edates > div { background: var(--ux-surface-2); border-radius: 12px; padding: 9px 11px }
+.lx-chyusen .edates span { display: block; font-size: 10.5px; font-weight: 700; color: var(--ux-ink-3) }
+.lx-chyusen .edates b { display: block; margin-top: 2px; font-size: 14.5px; font-weight: 800 }
+.lx-chyusen .ebanner { margin-top: 10px; padding: 9px 11px; border-radius: 12px; font-size: 12.5px; font-weight: 750; line-height: 1.45; display: flex; gap: 8px; align-items: center }
+.lx-chyusen .ebanner.align-start { align-items: flex-start }
+.lx-chyusen .ebanner svg { flex: none }
+.lx-chyusen .ebanner .pbadge { padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 11px; font-weight: 800; white-space: nowrap }
+.lx-chyusen .ebanner .pgrp { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end }
+.lx-chyusen .bn-red { background: var(--ux-accent-soft); color: var(--ux-accent) }
+.lx-chyusen .bn-blue { background: color-mix(in srgb, var(--ux-accent-2) 12%, transparent); color: var(--ux-accent-2) }
+.lx-chyusen .bn-mint { background: color-mix(in srgb, var(--ux-mint) 12%, transparent); color: var(--ux-mint) }
+.lx-chyusen .bn-warn { background: color-mix(in srgb, var(--ux-warn) 14%, transparent); color: var(--ux-warn) }
+/* Page additions in the same language for the two banner tones the demo
+   sample data did not need: violet (result countdown) and gold (result today,
+   purchase deadline warning). */
+.lx-chyusen .bn-violet { background: color-mix(in srgb, #8b6cff 12%, transparent); color: #7c5cfc }
+.dark .lx-chyusen .bn-violet { color: #b7a4ff }
+.lx-chyusen .bn-gold { background: rgba(217, 164, 4, 0.14); color: #a97e06 }
+.dark .lx-chyusen .bn-gold { color: #e9c46a }
+.lx-chyusen .eactions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px }
+.lx-chyusen .abtn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ux-line-2); background: var(--ux-surface); color: var(--ux-ink-2); font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none }
+.lx-chyusen .abtn.primary { background: var(--ux-accent); border-color: transparent; color: #fff; box-shadow: 0 6px 14px -8px var(--ux-accent) }
+.lx-chyusen .abtn.mint { color: var(--ux-mint); border-color: color-mix(in srgb, var(--ux-mint) 45%, transparent) }
+.lx-chyusen .abtn.warn { color: var(--ux-warn); border-color: color-mix(in srgb, var(--ux-warn) 45%, transparent) }
+.lx-chyusen .abtn.gold { color: #a97e06; border-color: rgba(217, 164, 4, 0.5) }
+.dark .lx-chyusen .abtn.gold { color: #e9c46a }
+.lx-chyusen .abtn.lx-danger { color: var(--ux-danger); border-color: color-mix(in srgb, var(--ux-danger) 45%, transparent) }
+.lx-chyusen .abtn:disabled { opacity: 0.45; cursor: not-allowed }
+
+/* Lucian UX/UI Prompt #440 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#440 */
+/* #440 First-run empty state — CSS as adapted in the approved demo (full-width
+   root, padding-based height instead of the original fixed 340x300 box).
+   Port note: the .is-done drop/burst state machine is kept in CSS but never
+   triggered here — the real CTA opens the add dialog instead of completing
+   in place, so the illustration rests in its empty-folder state. */
+.lx-chyusen .u440 { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px 0 6px }
+.lx-chyusen .u440-il { width: 176px; height: 132px; overflow: visible; animation: u440-float 3.2s ease-in-out infinite }
+@keyframes u440-float { 50% { transform: translateY(-6px) } }
+.lx-chyusen .u440-il .sh { fill: var(--ux-ink); opacity: 0.08; transform-box: fill-box; transform-origin: center; animation: u440-sh 3.2s ease-in-out infinite }
+@keyframes u440-sh { 50% { transform: scaleX(0.86); opacity: 0.05 } }
+.lx-chyusen .u440-il .bk { fill: color-mix(in srgb, var(--ux-accent) 38%, var(--ux-surface)) }
+.lx-chyusen .u440-il .fr { fill: var(--ux-accent) }
+.lx-chyusen .u440-il .fh { fill: #fff; opacity: 0.16 }
+.lx-chyusen .u440-il .doc rect.p { fill: var(--ux-surface); stroke: var(--ux-line-2); stroke-width: 1.2 }
+.lx-chyusen .u440-il .doc .ln { fill: var(--ux-line-2) }
+.lx-chyusen .u440-il .doc .hd { fill: var(--ux-mint) }
+.lx-chyusen .u440-il .doc { opacity: 0; transform: translateY(-110px) rotate(-10deg); transform-box: view-box; transform-origin: 80px 50px }
+.lx-chyusen .u440-il .fol { transform-box: view-box; transform-origin: 80px 112px }
+.lx-chyusen .u440-il .sp { fill: var(--ux-warn); transform-box: fill-box; transform-origin: center; animation: u440-tw 2.4s ease-in-out infinite }
+.lx-chyusen .u440-il .sp:nth-of-type(2) { animation-delay: -0.8s; fill: var(--ux-mint) }
+.lx-chyusen .u440-il .sp:nth-of-type(3) { animation-delay: -1.6s; fill: var(--ux-accent-2) }
+@keyframes u440-tw { 0%, 100% { transform: scale(0.6); opacity: 0.35 } 50% { transform: scale(1); opacity: 1 } }
+.lx-chyusen .u440.is-done .u440-il .doc { animation: u440-drop 0.8s cubic-bezier(0.4, 0, 0.6, 1) forwards }
+@keyframes u440-drop { 0% { opacity: 0; transform: translateY(-110px) rotate(-10deg) } 20% { opacity: 1 } 62% { transform: translateY(6px) rotate(2deg) } 80% { transform: translateY(-3px) rotate(-1deg) } 100% { opacity: 1; transform: none } }
+.lx-chyusen .u440.is-done .u440-il .fol { animation: u440-bump 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) 0.38s }
+@keyframes u440-bump { 0% { transform: none } 25% { transform: scale(1.06, 0.9) } 55% { transform: scale(0.97, 1.04) } 100% { transform: none } }
+.lx-chyusen .u440-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0 }
+.lx-chyusen .u440-burst i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); opacity: 0 }
+.lx-chyusen .u440.is-done .u440-burst i { animation: u440-pop 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) 0.42s forwards }
+@keyframes u440-pop { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1) } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-58px) scale(0.4) } }
+.lx-chyusen .u440-ill { position: relative }
+.lx-chyusen .u440-h { display: grid; margin: 14px 0 16px }
+.lx-chyusen .u440-h b { grid-area: 1/1; font-size: 18px; font-weight: 700; letter-spacing: -0.025em; transition: opacity 0.25s var(--ux-ease), transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1), filter 0.25s }
+.lx-chyusen .u440-h b + b { opacity: 0; transform: translateY(8px); filter: blur(3px) }
+.lx-chyusen .u440.is-done .u440-h b:first-child { opacity: 0; transform: translateY(-8px); filter: blur(3px) }
+.lx-chyusen .u440.is-done .u440-h b + b { opacity: 1; transform: none; filter: none; transition-delay: 0.45s }
+.lx-chyusen .u440-sub { margin: -6px 0 16px; font-size: 13px; line-height: 1.5; color: var(--ux-ink-2); font-weight: 550; max-width: 320px }
+.lx-chyusen .u440-go { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--ux-accent); color: var(--ux-accent-ink); font-size: 14px; font-weight: 650; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 22px -12px var(--ux-accent); transform: scale(var(--k, 1)); transition: transform 0.45s cubic-bezier(0.34, 1.7, 0.5, 1), box-shadow 0.2s; cursor: pointer; text-decoration: none }
+.lx-chyusen .u440-go:hover { --k: 1.03 }
+.lx-chyusen .u440-go:active { --k: 0.94; transition: transform 0.1s var(--ux-ease) }
+.lx-chyusen .u440-go svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+.lx-chyusen .u440 .u440-go:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px }
+.lx-chyusen .u440-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }

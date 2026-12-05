@@ -1,0 +1,142 @@
+/* Lucian UX/UI ports for the Marketplace page.
+   Tokens: the --ux-* names the Lucian elements read are defined here by pointing
+   them at the app's own theme variables (client/src/index.css), scoped under the
+   page wrapper .lx-marketplace so nothing leaks to other pages. The .dark copy
+   only overrides the tokens that need theme-specific fixed values (semantic
+   colours and shadows the app variables do not provide). */
+
+/* Lucian UX/UI Prompt #096 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#096 */
+
+.lx-marketplace {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--muted);
+  --ux-surface-3: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--muted-foreground);
+  --ux-ink-3: color-mix(in srgb, var(--muted-foreground) 72%, var(--background));
+  --ux-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --ux-line-2: color-mix(in srgb, var(--foreground) 17%, transparent);
+  --ux-accent: var(--primary);
+  --ux-accent-2: #2f8fe0;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ux-accent-ink: var(--primary-foreground);
+  --ux-mint: #119c72;
+  --ux-warn: #d6731e;
+  --ux-danger: #d93a55;
+  --ux-shadow: rgba(40, 30, 80, 0.14);
+  --ux-shadow-strong: rgba(40, 30, 80, 0.3);
+  --ux-grad: linear-gradient(120deg, #7b61ff, #3d8bff 55%, #1fb89a);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.dark .lx-marketplace {
+  --ux-accent-2: #7db4ff;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ux-mint: #7ee8c0;
+  --ux-warn: #ffb26b;
+  --ux-danger: #ff7d8c;
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+  --ux-grad: linear-gradient(120deg, #b7a4ff, #7db4ff 55%, #a5f2d3);
+}
+
+/* .ux base rules (from the Lucian tokens file), scoped to this page.
+   The project has its own font, so .ux inherits it. */
+.lx-marketplace .ux,
+.lx-marketplace .ux *,
+.lx-marketplace .ux *::before,
+.lx-marketplace .ux *::after {
+  box-sizing: border-box;
+}
+.lx-marketplace .ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.lx-marketplace .ux :is(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+.lx-marketplace .ux button {
+  cursor: pointer;
+}
+.lx-marketplace .ux :focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-marketplace .ux,
+  .lx-marketplace .ux *,
+  .lx-marketplace .ux *::before,
+  .lx-marketplace .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Page chrome in the Lucian language: sync status card + product rows. */
+.lx-marketplace .lx-sync-card {
+  border-radius: 20px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line);
+}
+.lx-marketplace .lx-sync-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ux-mint);
+  flex: none;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ux-mint) 16%, transparent);
+}
+.lx-marketplace .lx-sync-dot.warn {
+  background: var(--ux-warn);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ux-warn) 16%, transparent);
+}
+.lx-marketplace .lx-prow {
+  border-radius: 18px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line);
+  padding: 12px;
+}
+
+/* #096 Stock line that splits as you scrub — CSS kept as shipped, except:
+   - the range row is trimmed from 4 periods to the app's 3 (7/30/90 ngày);
+   - max-width:100% added to the fixed 340px root so it fits the dialog on
+     narrow screens (the chart geometry scales with the SVG viewBox). */
+.u096 { --c: var(--ux-mint); position: relative; width: 340px; max-width: 100%; height: 410px; display: flex; flex-direction: column; padding: 20px 18px 14px; border-radius: 30px; background: var(--ux-surface); box-shadow: 0 0 0 1px var(--ux-line), 0 30px 60px -36px var(--ux-shadow-strong); overflow: hidden }
+.u096.dn { --c: var(--ux-danger) }
+.u096-h small { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 750; color: var(--ux-ink-3) }
+.u096-h small i { width: 18px; height: 18px; border-radius: 6px; background: var(--ux-grad) }
+.u096-p { display: block; margin-top: 4px; font-size: 30px; font-weight: 850; letter-spacing: -0.045em; font-variant-numeric: tabular-nums }
+.u096-d { display: flex; gap: 6px; margin-top: 2px; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums }
+.u096-d b { color: var(--c); transition: color 0.3s }
+.u096-d span { color: var(--ux-ink-3) }
+.u096-ch { position: relative; flex: none; height: 236px; margin: auto -18px 0; touch-action: pan-y; cursor: crosshair; outline: none }
+.u096-ch:focus-visible { box-shadow: inset 0 0 0 2px var(--ux-accent) }
+.u096-ch svg { display: block; width: 100%; height: 100%; overflow: visible }
+.u096-base { fill: none; stroke: var(--ux-ink-3); stroke-opacity: 0.35; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round }
+.u096-line { fill: none; stroke: var(--c); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; transition: stroke 0.3s }
+.u096-gd stop { stop-color: var(--c); transition: stop-color 0.3s }
+.u096-ref { stroke: var(--ux-ink-3); stroke-opacity: 0.5; stroke-width: 1; stroke-dasharray: 2 4 }
+.u096-cur { stroke: var(--ux-ink-3); stroke-width: 1; opacity: 0; transition: opacity 0.2s }
+.u096.scrub .u096-cur { opacity: 0.6 }
+.u096-dot { fill: var(--c); stroke: var(--ux-surface); stroke-width: 2.5; transition: fill 0.3s }
+.u096-ring { fill: none; stroke: var(--c); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: u096-pulse 1.8s ease-out infinite }
+.u096.scrub .u096-ring { animation: none; opacity: 0 }
+@keyframes u096-pulse { from { transform: scale(1); opacity: 0.7 } to { transform: scale(3.2); opacity: 0 } }
+.u096-tag { position: absolute; top: 2px; left: 0; height: 22px; padding: 0 8px; border-radius: 7px; display: flex; align-items: center; background: var(--ux-ink); color: var(--ux-page); font-size: 11px; font-weight: 800; white-space: nowrap; pointer-events: none; transform: translateX(var(--tx, 0)); opacity: 0; transition: opacity 0.2s }
+.u096.scrub .u096-tag { opacity: 1 }
+.u096-ev { fill: var(--ux-surface); stroke: var(--ux-ink-2); stroke-width: 2 }
+.u096-rg { position: relative; display: flex; margin-top: 10px; padding: 3px; border-radius: 13px; background: var(--ux-surface-2) }
+.u096-rg::before { content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 10px; background: var(--ux-surface); box-shadow: 0 1px 4px -1px var(--ux-shadow-strong); transform: translateX(calc(var(--k, 0) * 100%)); transition: transform 0.45s var(--ux-spring) }
+.u096-rg button { position: relative; flex: 1; height: 32px; border: 0; padding: 0; background: transparent; font-size: 12.5px; font-weight: 800; color: var(--ux-ink-3); transition: color 0.2s }
+.u096-rg button[aria-pressed="true"] { color: var(--ux-ink) }
+.u096-rg button:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 1px; border-radius: 10px }

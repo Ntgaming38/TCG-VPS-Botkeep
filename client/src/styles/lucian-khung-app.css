@@ -1,0 +1,303 @@
+/* Lucian UX/UI ports for the app frame: sidebar (#417) and the mobile
+   bottom tab bar (#041).
+   Tokens: the --ux-* names the Lucian elements read are defined here by pointing
+   them at the app's own theme variables (client/src/index.css), scoped under the
+   frame wrapper .lx-khung so nothing leaks to other pages. The .dark copy
+   only overrides the tokens that need theme-specific fixed values (semantic
+   colours and shadows the app variables do not provide). */
+
+/* Lucian UX/UI Prompt #417 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#417 */
+/* Lucian UX/UI Prompt #041 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#041 */
+
+.lx-khung {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--muted);
+  --ux-surface-3: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--muted-foreground);
+  --ux-ink-3: color-mix(in srgb, var(--muted-foreground) 72%, var(--background));
+  --ux-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --ux-line-2: color-mix(in srgb, var(--foreground) 17%, transparent);
+  --ux-accent: var(--primary);
+  --ux-accent-2: #2f8fe0;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ux-accent-ink: var(--primary-foreground);
+  --ux-mint: #119c72;
+  --ux-warn: #d6731e;
+  --ux-danger: #d93a55;
+  --ux-shadow: rgba(40, 30, 80, 0.14);
+  --ux-shadow-strong: rgba(40, 30, 80, 0.3);
+  --ux-grad: linear-gradient(135deg, oklch(0.60 0.24 25), oklch(0.55 0.25 25) 55%, oklch(0.62 0.19 52));
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.dark .lx-khung {
+  --ux-accent-2: #7db4ff;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ux-mint: #7ee8c0;
+  --ux-warn: #ffb26b;
+  --ux-danger: #ff7d8c;
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+}
+
+/* .ux base rules (from the Lucian tokens file), scoped to the frame.
+   The project has its own font, so .ux inherits it. */
+.lx-khung .ux,
+.lx-khung .ux *,
+.lx-khung .ux *::before,
+.lx-khung .ux *::after {
+  box-sizing: border-box;
+}
+.lx-khung .ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.lx-khung .ux :is(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+.lx-khung .ux button {
+  cursor: pointer;
+}
+.lx-khung .ux :focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-khung .ux,
+  .lx-khung .ux *,
+  .lx-khung .ux *::before,
+  .lx-khung .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* #417 Collapsible sidebar — ported parts.
+   The app sidebar keeps its shadcn structure (floating glass panel, icon
+   rail, mobile drawer, resize drag, account card, AI assistant, logout),
+   so from #417 only the signature mechanics are ported onto it: the
+   spring highlight pill that slides behind the active menu item, and
+   the badge pop keyframes for the Chyusen unread count.
+   Adaptations vs the shipped element:
+   - pill height 40px -> 38px and left/right inset 8px, to match the
+     app's 38px menu rows inside the px-2 menu list;
+   - the pill hides in the icon rail (row height changes there, so the
+     fixed 42px step no longer applies);
+   - the active menu button's own glass background is neutralised so the
+     pill shows through (its text colour is kept for readability). */
+.lx-khung [data-sidebar="menu"] {
+  position: relative;
+}
+.u417-pl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--ux-surface-2);
+  box-shadow: inset 0 0 0 1px var(--ux-line);
+  transform: translateY(var(--py, 0px));
+  transition: transform 0.55s cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+.lx-khung .u417-pl {
+  left: 8px;
+  right: 8px;
+  height: 38px;
+}
+.lx-khung [data-state="collapsed"] .u417-pl {
+  display: none;
+}
+.lx-khung [data-sidebar="menu-button"][data-active="true"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+@keyframes u417-pop {
+  from { transform: scale(0.3); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.lx-khung .lx-bd-pop {
+  animation: u417-pop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-khung .u417-pl { transition: none !important; }
+}
+
+/* ------------------------------------------------------------------ */
+/* #041 Notched bottom tab bar — CSS as adapted in the approved layout
+   demo (full width, TCG red bubble, Chyusen dot badge), with these
+   port adaptations:
+   - the root is the fixed <nav> itself; its height is the 84px bar
+     plus the home-indicator strip that index.css already reserves via
+     .mobile-tabbar (env(safe-area-inset-bottom) + 6px), and the tab row
+     is lifted by the same strip so icons stay in the 84px zone;
+   - the bubble hangs 35px above the bar top (the demo's calc against
+     its 148px stage becomes a plain -35px against the nav);
+   - state selector [aria-selected="true"] becomes [aria-current="page"]
+     because the tabs stay real navigation links;
+   - when no tab matches the current route, .u041-idle hides the bubble
+     and the notch so the bar rests flat;
+   - one light-theme guard: index.css paints a sky background on the
+     active .mobile-tabbar link in html.light; the bubble replaces that
+     pill, so the background is removed again here. */
+.u041 {
+  --x: 34px;
+  position: relative;
+  width: 100%;
+  height: 148px;
+  display: flex;
+  align-items: flex-end;
+}
+.lx-khung.u041 {
+  height: calc(84px + env(safe-area-inset-bottom, 0px) + 6px);
+  display: block;
+}
+.u041-bar {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--ux-surface);
+  -webkit-mask: radial-gradient(circle 42px at var(--x) -4px, transparent 96%, #000 100%);
+  mask: radial-gradient(circle 42px at var(--x) -4px, transparent 96%, #000 100%);
+  box-shadow: 0 0 0 1px var(--ux-line);
+}
+.u041-shadow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 0;
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 24px 40px -24px var(--ux-shadow-strong);
+  pointer-events: none;
+}
+.u041-bub {
+  position: absolute;
+  left: var(--x);
+  top: -35px;
+  width: 62px;
+  height: 62px;
+  margin-left: -31px;
+  border-radius: 50%;
+  background: var(--ux-grad);
+  box-shadow: 0 14px 26px -12px rgba(190, 40, 30, 0.55);
+  transition: opacity 0.3s;
+}
+.u041.u041-idle .u041-bub {
+  opacity: 0;
+}
+.u041.u041-idle .u041-bar {
+  -webkit-mask: none;
+  mask: none;
+}
+.u041-tabs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  height: 84px;
+  display: flex;
+  margin: 0;
+  padding: 0 14px;
+  list-style: none;
+}
+.u041-tabs > li {
+  flex: 1;
+  display: flex;
+}
+.u041-tab {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ux-ink-3);
+  text-decoration: none;
+}
+.u041-tab:hover .u041-ic {
+  color: var(--ux-ink);
+}
+.u041-tab:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: -6px;
+  border-radius: 18px;
+}
+.u041-ic {
+  position: absolute;
+  left: 50%;
+  top: 22px;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  transition: transform 0.55s var(--ux-spring), color 0.3s;
+}
+.u041-ic svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.u041-lab {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ux-ink);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.3s, transform 0.45s var(--ux-spring);
+  white-space: nowrap;
+  text-align: center;
+}
+.u041-tab[aria-current="page"] .u041-ic {
+  transform: translateY(-39px);
+  color: var(--ux-accent-ink);
+}
+.u041-tab[aria-current="page"] .u041-ic svg {
+  stroke-width: 2.2;
+}
+.u041-tab[aria-current="page"] .u041-lab {
+  opacity: 1;
+  transform: none;
+}
+.u041-bd {
+  position: absolute;
+  left: calc(50% + 7px);
+  top: 15px;
+  width: 9px;
+  height: 9px;
+  min-width: 9px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--ux-danger);
+  font-size: 0;
+  line-height: 9px;
+  box-shadow: 0 0 0 2.5px var(--ux-surface);
+  transition: transform 0.45s var(--ux-spring), opacity 0.3s;
+}
+.u041-tab[aria-current="page"] .u041-bd {
+  transform: scale(0);
+  opacity: 0;
+}
+html.light .lx-khung a.u041-tab[aria-current="page"] {
+  background: none;
+}

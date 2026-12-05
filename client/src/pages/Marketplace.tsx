@@ -1,6 +1,5 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,15 +28,13 @@ import {
   TriangleAlert,
   XCircle,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
+import "../styles/lucian-marketplace.css";
 
 type PriceUpdatePayload = { id: number; marketPrice: number };
 type BulkResult = { updatedCount: number; skippedCount: number; errors: Array<{ productName: string; message: string }> };
 type SyncErrorHistoryEntry = { id: number; productId: number; productName: string; sourceUrl: string; cardRank: string | null; errorMessage: string; occurredAt: Date; resolvedAt: Date | null };
-
-const historyChartConfig = { price: { label: "Giá thị trường", color: "#ef4444" } } satisfies ChartConfig;
 
 export default function Marketplace() {
   const [search, setSearch] = useState(() => typeof window === "undefined" ? "" : parseMarketplaceSearch(window.localStorage.getItem(MARKETPLACE_SEARCH_STORAGE_KEY)));
@@ -136,13 +133,14 @@ export default function Marketplace() {
   }, [hasActiveFilters]);
 
   return (
-    <div className="space-y-6 pb-8">
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card/80 p-5 shadow-sm md:flex-row md:items-center md:justify-between">
+    <div className="lx-marketplace space-y-6 pb-8">
+      <section className="lx-sync-card flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-red-600"><BarChart3 className="h-4 w-4" />Market intelligence</div>
-          <h1 className="text-2xl font-bold text-foreground md:text-3xl">Marketplace</h1>
+          <h1 className="page-title-rgb text-2xl font-bold text-foreground md:text-3xl">Marketplace</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Theo dõi chênh lệch giá, trạng thái link và đồng bộ giá theo Rank Card đã chọn từ SNKRDUNK.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <span className={`lx-sync-dot ${autoSyncStatus?.isEnabled ? "" : "warn"}`} aria-hidden="true" />
             <span className={autoSyncStatus?.isEnabled ? "font-medium text-emerald-700" : "font-medium text-amber-700"}>{autoSyncStatus?.isEnabled ? `Tự động mỗi 6 giờ · tối đa ${autoSyncStatus.batchSize} sản phẩm/lần` : "Đang chuẩn bị đồng bộ tự động mỗi 6 giờ"}</span>
             {autoSyncStatus?.lastRunStatus && <span className={`rounded-full px-2 py-0.5 font-semibold ${autoSyncStatus.lastRunStatus === "success" ? "bg-emerald-100 text-emerald-800" : autoSyncStatus.lastRunStatus === "partial" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}>{marketplaceAutoSyncStatusLabel(autoSyncStatus.lastRunStatus)}</span>}
             {autoSyncStatus?.lastRunAt && <span className="text-muted-foreground">Lần gần nhất: {new Date(autoSyncStatus.lastRunAt).toLocaleString("vi-VN")}</span>}
@@ -204,22 +202,186 @@ function EmptyMarketplace() {
 }
 
 function PriceHistoryDialog({ product, history, period, loading, error, onPeriodChange, onOpenChange }: { product: any | null; history: MarketplacePriceHistoryPoint[]; period: MarketplaceHistoryPeriod; loading: boolean; error?: string; onPeriodChange: (days: MarketplaceHistoryPeriod) => void; onOpenChange: (open: boolean) => void }) {
-  const chartData = useMemo(() => history.map((point) => ({
-    price: Number(point.newPrice) || 0,
-    date: new Date(point.createdAt).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "2-digit" }),
-    source: marketplacePriceSourceLabel(point.source),
-  })), [history]);
   const trend = getMarketplacePriceTrend(history);
   const change = getMarketplacePriceChange(history);
   const currentPrice = Number(product?.marketPrice) || 0;
   const trendClass = trend === "up" ? "text-emerald-400" : trend === "down" ? "text-red-400" : "text-slate-300";
   const trendLabel = trend === "up" ? "Tăng" : trend === "down" ? "Giảm" : "Không đổi";
 
-  return <Dialog open={Boolean(product)} onOpenChange={onOpenChange}><DialogContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] overflow-y-auto border-border bg-card p-4 sm:max-w-3xl sm:p-6"><DialogHeader><DialogTitle className="flex items-center gap-2 text-base text-foreground sm:text-lg"><BarChart3 className="h-5 w-5 shrink-0 text-red-400" />Lịch sử biến động giá</DialogTitle><DialogDescription className="break-words text-xs sm:text-sm">{product ? `${product.name} · Dữ liệu được ghi nhận khi giá thị trường thay đổi.` : ""}</DialogDescription></DialogHeader>{loading ? <div className="flex h-56 items-center justify-center sm:h-72"><Loader2 className="h-7 w-7 animate-spin text-red-400" /></div> : error ? <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">Không thể tải lịch sử giá: {error}</p> : <div className="space-y-3"><div className="flex flex-col gap-2 rounded-lg border border-border bg-background/50 p-2 sm:flex-row sm:items-center sm:justify-between sm:px-3"><span className="text-xs text-muted-foreground">Khoảng thời gian biểu đồ</span><div className="grid grid-cols-3 gap-1 sm:flex">{([7, 30, 90] as const).map((days) => <button key={days} type="button" onClick={() => onPeriodChange(days)} className={`rounded-md px-2 py-1.5 text-xs font-semibold transition-colors sm:px-3 ${period === days ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70 hover:text-foreground"}`}>{days} ngày</button>)}</div></div><div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3"><PriceHistoryStat label="Giá hiện tại" value={currentPrice > 0 ? formatYen(currentPrice) : "—"} /><PriceHistoryStat label="Điểm dữ liệu" value={String(history.length)} /><PriceHistoryStat label="Xu hướng" value={trendLabel} className={trendClass} /><PriceHistoryStat label="Biến động" value={history.length > 1 ? formatSignedYen(change.amount) : "—"} className={change.amount > 0 ? "text-emerald-400" : change.amount < 0 ? "text-red-400" : "text-slate-200"} /></div>{history.length === 0 ? <div className="rounded-xl border border-dashed border-border bg-background/60 py-9 text-center sm:py-12"><BarChart3 className="mx-auto h-8 w-8 text-muted-foreground" /><p className="mt-3 font-medium text-foreground">Chưa có dữ liệu biến động giá</p><p className="mt-1 text-sm text-muted-foreground">Hệ thống sẽ tự ghi nhận khi bạn đồng bộ SNKRDUNK hoặc cập nhật giá thủ công.</p></div> : <><ChartContainer config={historyChartConfig} className="h-[210px] w-full sm:h-[260px]"><LineChart data={chartData} margin={{ top: 14, right: 6, left: -8, bottom: 0 }}><CartesianGrid vertical={false} strokeDasharray="3 3" /><XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={28} /><YAxis tickLine={false} axisLine={false} tickMargin={8} width={54} tickFormatter={(value) => formatYen(Number(value))} /><ChartTooltip content={<ChartTooltipContent hideLabel formatter={(value) => formatYen(Number(value))} />} /><Line type="monotone" dataKey="price" stroke="var(--color-price)" strokeWidth={2.5} dot={{ r: 3, fill: "var(--color-price)" }} activeDot={{ r: 5 }} /></LineChart></ChartContainer><div className="max-h-28 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-background/60 sm:max-h-32">{[...history].reverse().map((point) => <div key={point.id} className="flex items-center justify-between gap-2 px-2 py-2 text-xs sm:px-3"><span className="min-w-0 truncate text-muted-foreground">{new Date(point.createdAt).toLocaleString("vi-VN")} · {marketplacePriceSourceLabel(point.source)}</span><span className="shrink-0 font-semibold text-foreground">{formatYen(Number(point.newPrice))}</span></div>)}</div></>}</div>}</DialogContent></Dialog>;
+  return <Dialog open={Boolean(product)} onOpenChange={onOpenChange}><DialogContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] overflow-y-auto border-border bg-card p-4 sm:max-w-3xl sm:p-6"><DialogHeader><DialogTitle className="flex items-center gap-2 text-base text-foreground sm:text-lg"><BarChart3 className="h-5 w-5 shrink-0 text-red-400" />Lịch sử biến động giá</DialogTitle><DialogDescription className="break-words text-xs sm:text-sm">{product ? `${product.name} · Dữ liệu được ghi nhận khi giá thị trường thay đổi.` : ""}</DialogDescription></DialogHeader>{loading ? <div className="flex h-56 items-center justify-center sm:h-72"><Loader2 className="h-7 w-7 animate-spin text-red-400" /></div> : error ? <p className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">Không thể tải lịch sử giá: {error}</p> : <div className="space-y-3"><div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3"><PriceHistoryStat label="Giá hiện tại" value={currentPrice > 0 ? formatYen(currentPrice) : "—"} /><PriceHistoryStat label="Điểm dữ liệu" value={String(history.length)} /><PriceHistoryStat label="Xu hướng" value={trendLabel} className={trendClass} /><PriceHistoryStat label="Biến động" value={history.length > 1 ? formatSignedYen(change.amount) : "—"} className={change.amount > 0 ? "text-emerald-400" : change.amount < 0 ? "text-red-400" : "text-slate-200"} /></div>{history.length === 0 ? <div className="rounded-xl border border-dashed border-border bg-background/60 py-9 text-center sm:py-12"><BarChart3 className="mx-auto h-8 w-8 text-muted-foreground" /><p className="mt-3 font-medium text-foreground">Chưa có dữ liệu biến động giá</p><p className="mt-1 text-sm text-muted-foreground">Hệ thống sẽ tự ghi nhận khi bạn đồng bộ SNKRDUNK hoặc cập nhật giá thủ công.</p></div> : <><LucianPriceChart history={history} period={period} onPeriodChange={onPeriodChange} /><div className="max-h-28 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-background/60 sm:max-h-32">{[...history].reverse().map((point) => <div key={point.id} className="flex items-center justify-between gap-2 px-2 py-2 text-xs sm:px-3"><span className="min-w-0 truncate text-muted-foreground">{new Date(point.createdAt).toLocaleString("vi-VN")} · {marketplacePriceSourceLabel(point.source)}</span><span className="shrink-0 font-semibold text-foreground">{formatYen(Number(point.newPrice))}</span></div>)}</div></>}</div>}</DialogContent></Dialog>;
 }
 
 function PriceHistoryStat({ label, value, className = "text-foreground" }: { label: string; value: string; className?: string }) {
   return <div className="rounded-lg border border-border bg-background/60 p-2 sm:p-3"><p className="text-[10px] text-muted-foreground sm:text-[11px]">{label}</p><p className={`mt-1 truncate text-sm font-bold sm:text-base ${className}`}>{value}</p></div>;
+}
+
+/* Lucian UX/UI Prompt #096 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#096
+   Port of the #096 scrub chart: the element's script runs on mount against the
+   real price-history points (resampled to the element's 61 positions so its
+   morph/scrub geometry is unchanged). The period buttons are wired to the
+   dialog's existing onPeriodChange handler; the demo's decorative event marker
+   is dropped because the real history has no event labels. */
+const LUCIAN_CHART_POINTS = 61;
+const LUCIAN_CHART_PERIODS = [7, 30, 90] as const;
+
+function LucianPriceChart({ history, period, onPeriodChange }: { history: MarketplacePriceHistoryPoint[]; period: MarketplaceHistoryPeriod; onPeriodChange: (days: MarketplaceHistoryPeriod) => void }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const ysRef = useRef<number[] | null>(null);
+  const gradientId = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const { values, labels } = useMemo(() => {
+    const rawValues = history.map((point) => Number(point.newPrice) || 0);
+    const rawLabels = history.map((point) => new Date(point.createdAt).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }));
+    const n = LUCIAN_CHART_POINTS;
+    if (rawValues.length === 0) return { values: [] as number[], labels: [] as string[] };
+    if (rawValues.length === 1) return { values: Array.from({ length: n }, () => rawValues[0]), labels: Array.from({ length: n }, () => rawLabels[0]) };
+    const resampledValues: number[] = [];
+    const resampledLabels: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i / (n - 1)) * (rawValues.length - 1);
+      const a = Math.floor(t);
+      const b = Math.min(rawValues.length - 1, a + 1);
+      resampledValues.push(Math.round(rawValues[a] + (rawValues[b] - rawValues[a]) * (t - a)));
+      resampledLabels.push(rawLabels[Math.round(t)]);
+    }
+    return { values: resampledValues, labels: resampledLabels };
+  }, [history]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || values.length < 2) return;
+    const rootEl: HTMLDivElement = root;
+    const q = <T extends Element>(selector: string) => root.querySelector(selector) as T;
+    const price = q<HTMLElement>(".u096-p");
+    const dB = q<HTMLElement>(".u096-d b");
+    const dS = q<HTMLElement>(".u096-d span");
+    const ch = q<HTMLElement>(".u096-ch");
+    const tag = q<HTMLElement>(".u096-tag");
+    const base = q<SVGPathElement>(".u096-base");
+    const line = q<SVGPathElement>(".u096-line");
+    const area = q<SVGPathElement>(".u096-area");
+    const ref = q<SVGLineElement>(".u096-ref");
+    const cur = q<SVGLineElement>(".u096-cur");
+    const dot = q<SVGCircleElement>(".u096-dot");
+    const ring = q<SVGCircleElement>(".u096-ring");
+    const rect = q<SVGRectElement>(".u096-cp rect");
+    const rm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const N = values.length, W = 340, H = 236, PT = 34, PB = 14;
+    const nowLabel = `${period} ngày qua`;
+    let ys: number[] | null = ysRef.current && ysRef.current.length === N ? ysRef.current.slice() : null;
+    let at = N - 1, scrub = false, tw = 0, back = 0;
+    function proj(v: number[]) { const mn = Math.min(...v), mx = Math.max(...v), pad = (mx - mn) * 0.12; return v.map((x) => PT + (1 - (x - mn + pad) / (mx - mn + pad * 2)) * (H - PT - PB)); }
+    function X(i: number) { return (i / (N - 1)) * (W - 20); }
+    function d(y: number[]) { return y.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + v.toFixed(1)).join(""); }
+    function value(i: number) { const a = Math.floor(i), b = Math.min(N - 1, a + 1); return values[a] + (values[b] - values[a]) * (i - a); }
+    function yAt(i: number) { const a = Math.floor(i), b = Math.min(N - 1, a + 1); return ys![a] + (ys![b] - ys![a]) * (i - a); }
+    function paint() {
+      const p = d(ys!);
+      base.setAttribute("d", p); line.setAttribute("d", p);
+      area.setAttribute("d", p + "L" + X(N - 1) + " " + H + "L0 " + H + "Z");
+      ref.setAttribute("y1", String(ys![0])); ref.setAttribute("y2", String(ys![0]));
+      ysRef.current = ys ? ys.slice() : null;
+      place();
+    }
+    function place() {
+      const x = X(at), y = yAt(at), v = Math.round(value(at)), d0 = v - values[0];
+      rect.setAttribute("width", x.toFixed(1));
+      cur.setAttribute("x1", String(x)); cur.setAttribute("x2", String(x));
+      dot.setAttribute("cx", String(x)); dot.setAttribute("cy", String(y)); ring.setAttribute("cx", String(x)); ring.setAttribute("cy", String(y));
+      root!.classList.toggle("dn", d0 < 0);
+      price.textContent = formatYen(v);
+      const pct = values[0] > 0 ? Math.abs((d0 / values[0]) * 100) : 0;
+      dB.textContent = `${formatSignedYen(d0)} (${d0 >= 0 ? "+" : "−"}${pct.toFixed(2)}%)`;
+      dS.textContent = scrub ? labels[Math.round(at)] : nowLabel;
+      tag.textContent = labels[Math.round(at)];
+      const cw = ch.clientWidth, tw2 = tag.offsetWidth, px = (x / W) * cw;
+      tag.style.setProperty("--tx", Math.max(8, Math.min(cw - tw2 - 8, px - tw2 / 2)).toFixed(1) + "px");
+      ch.setAttribute("aria-valuemax", String(N - 1)); ch.setAttribute("aria-valuenow", String(Math.round(at)));
+      ch.setAttribute("aria-valuetext", `${scrub ? labels[Math.round(at)] : nowLabel} ${formatYen(v)}`);
+    }
+    function morph(to: number[]) {
+      cancelAnimationFrame(tw);
+      const from = ys ? ys.slice() : to.map(() => H - PB), t0 = performance.now(), dur = rm ? 1 : 650;
+      const frame = (now: number) => {
+        if (!rootEl.isConnected) return;
+        const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        ys = from.map((y, i) => y + (to[i] - y) * e);
+        paint();
+        if (t < 1) tw = requestAnimationFrame(frame);
+      };
+      tw = requestAnimationFrame(frame);
+    }
+    function goBack() {
+      cancelAnimationFrame(back);
+      const from = at, t0 = performance.now(), dur = rm ? 1 : 450;
+      const frame = (now: number) => {
+        if (!rootEl.isConnected) return;
+        const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3);
+        at = from + (N - 1 - from) * e; place();
+        if (t < 1) back = requestAnimationFrame(frame);
+      };
+      back = requestAnimationFrame(frame);
+    }
+    function idx(e: PointerEvent) { const r = ch.getBoundingClientRect(); return Math.max(0, Math.min(N - 1, ((e.clientX - r.left) / r.width) * (W / (W - 20)) * (N - 1))); }
+    function start(e: PointerEvent) { cancelAnimationFrame(back); scrub = true; root!.classList.add("scrub"); at = idx(e); place(); }
+    function end() { if (!scrub) return; scrub = false; root!.classList.remove("scrub"); goBack(); }
+    let touching = false;
+    const onPointerDown = (e: PointerEvent) => { if (e.pointerType === "mouse") return; touching = true; ch.setPointerCapture(e.pointerId); start(e); };
+    const onPointerMove = (e: PointerEvent) => { if (e.pointerType === "mouse" || touching) start(e); };
+    const onPointerUp = () => { if (touching) { touching = false; end(); } };
+    const onPointerCancel = () => { touching = false; end(); };
+    const onPointerLeave = (e: PointerEvent) => { if (e.pointerType === "mouse") end(); };
+    const onKeyDown = (e: KeyboardEvent) => {
+      let s: number | undefined = ({ ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[e.key];
+      if (e.key === "Escape") { end(); return; }
+      if (e.key === "Home") s = -N; else if (e.key === "End") s = N;
+      if (s === undefined) return;
+      e.preventDefault(); cancelAnimationFrame(back);
+      scrub = true; root!.classList.add("scrub");
+      at = Math.max(0, Math.min(N - 1, Math.round(at) + s)); place();
+    };
+    const onBlur = () => end();
+    ch.addEventListener("pointerdown", onPointerDown);
+    ch.addEventListener("pointermove", onPointerMove);
+    ch.addEventListener("pointerup", onPointerUp);
+    ch.addEventListener("pointercancel", onPointerCancel);
+    ch.addEventListener("pointerleave", onPointerLeave);
+    ch.addEventListener("keydown", onKeyDown);
+    ch.addEventListener("blur", onBlur);
+    morph(proj(values));
+    return () => {
+      cancelAnimationFrame(tw); cancelAnimationFrame(back);
+      ch.removeEventListener("pointerdown", onPointerDown);
+      ch.removeEventListener("pointermove", onPointerMove);
+      ch.removeEventListener("pointerup", onPointerUp);
+      ch.removeEventListener("pointercancel", onPointerCancel);
+      ch.removeEventListener("pointerleave", onPointerLeave);
+      ch.removeEventListener("keydown", onKeyDown);
+      ch.removeEventListener("blur", onBlur);
+    };
+  }, [values, labels, period]);
+
+  const activeIndex = LUCIAN_CHART_PERIODS.indexOf(period);
+  return (
+    <div className="flex justify-center">
+      <div ref={rootRef} className="ux u096">
+        <div className="u096-h"><small><i aria-hidden="true"></i>Giá thị trường</small><b className="u096-p">{formatYen(0)}</b><div className="u096-d" aria-live="polite"><b></b><span></span></div></div>
+        <div className="u096-ch" tabIndex={0} role="slider" aria-label="Lịch sử giá" aria-valuemin={0}>
+          <svg viewBox="0 0 340 236" aria-hidden="true">
+            <defs><linearGradient id={`${gradientId}g`} className="u096-gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopOpacity=".3" /><stop offset="1" stopOpacity="0" /></linearGradient><clipPath id={`${gradientId}c`} className="u096-cp"><rect x="0" y="-20" height="276" width="340" /></clipPath></defs>
+            <line className="u096-ref" x1="0" x2="340" />
+            <path className="u096-base" />
+            <g clipPath={`url(#${gradientId}c)`}><path className="u096-area" fill={`url(#${gradientId}g)`} /><path className="u096-line" /></g>
+            <line className="u096-cur" y1="0" y2="236" />
+            <circle className="u096-ring" r="5" /><circle className="u096-dot" r="5.5" />
+          </svg>
+          <span className="u096-tag"></span>
+        </div>
+        <div className="u096-rg" role="group" aria-label="Khoảng thời gian" style={{ "--k": activeIndex } as CSSProperties}>
+          {LUCIAN_CHART_PERIODS.map((days) => <button key={days} type="button" aria-pressed={period === days} onClick={() => onPeriodChange(days)}>{days} ngày</button>)}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 
@@ -273,5 +435,5 @@ function MobileMarketplaceCard({ product, syncError, movement24h, onSaveUrl, onS
   const status = syncError ? "error" : product.snkrdunkUrl ? (product.snkrdunkLastSyncedAt ? "synced" : "pending") : "unlinked";
   const lastSynced = product.snkrdunkLastSyncedAt ? new Date(product.snkrdunkLastSyncedAt).toLocaleString("vi-VN") : null;
   const isCard = product.type === "card";
-  return <article className="rounded-xl border border-border bg-background p-3 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-2"><ProductImageAdjuster entity="product" id={product.id} kind={isCard ? "card" : "box-pack"} src={product.image} alt={product.name} initialZoom={product.imageZoom} initialPositionX={product.imagePositionX} initialPositionY={product.imagePositionY} className="h-12 w-12 shrink-0 rounded-lg" /><div className="min-w-0"><div className="flex flex-wrap items-center gap-1.5"><p className="truncate font-semibold text-foreground">{product.name}</p>{isCard && <RankBadge rank={product.condition} marketPrice={marketPrice} className="ml-1.5" />}</div><p className="mt-1 text-xs capitalize text-muted-foreground">{product.type} · {product.series || "Không có series"} · SL {quantity}</p></div></div><StatusBadge status={status} /></div><div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-muted/40 p-2 text-center"><div><p className="text-[10px] text-muted-foreground">Giá mua</p><p className="mt-1 text-sm font-bold">{formatYen(buyPrice)}</p></div><div><p className="text-[10px] text-muted-foreground">Thị trường</p><p className="mt-1 text-sm font-bold">{marketPrice > 0 ? formatYen(marketPrice) : "—"}</p><p className="mt-0.5 text-[10px] text-muted-foreground">Theo rank đã chọn</p></div><div><p className="text-[10px] text-muted-foreground">Chênh lệch</p><p className={`mt-1 text-sm font-bold ${diff >= 0 ? "text-emerald-600" : "text-red-600"}`}>{marketPrice > 0 ? formatSignedYen(diff) : "—"}</p></div></div><p className={`mt-2 text-xs ${diff >= 0 ? "text-emerald-600" : "text-red-600"}`}>{marketPrice > 0 ? `${diffPercent >= 0 ? "+" : ""}${diffPercent.toFixed(1)}% · tổng chênh lệch ${formatYen(diff * quantity)}` : "Chưa đủ dữ liệu giá"}</p><div className="mt-3 flex gap-2"><Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="Dán URL SNKRDUNK..." className="h-9 min-w-0 flex-1 bg-background text-xs" aria-label={`URL SNKRDUNK cho ${product.name}`} /><Button size="sm" variant="outline" className="h-9 px-2" onClick={() => onSaveUrl(product.id, url.trim())} disabled={!url.trim() || isSavingUrl} title="Lưu URL SNKRDUNK"><Save className="h-3.5 w-3.5" /></Button>{product.snkrdunkUrl && <a href={product.snkrdunkUrl} target="_blank" rel="noreferrer" className="rounded-md border border-border p-2 text-red-600" title="Mở trang SNKRDUNK"><ExternalLink className="h-4 w-4" /></a>}</div><div className="mt-2 flex items-center justify-between gap-2"><span className="min-w-0 text-[11px] text-muted-foreground">{syncError ? syncError : lastSynced ? `Cập nhật ${lastSynced}` : product.snkrdunkUrl ? "Chưa chạy đồng bộ" : "Cần gắn URL cụ thể"}</span><Button size="sm" className="h-8 shrink-0 bg-primary text-primary-foreground" onClick={() => onSync(product.id)} disabled={!product.snkrdunkUrl || isSyncing}>{isSyncing ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1 h-3.5 w-3.5" />} Đồng bộ</Button></div><Button size="sm" variant="outline" className="mt-2 h-8 w-full text-xs" onClick={() => onOpenHistory(product)}><BarChart3 className="mr-1 h-3.5 w-3.5" />Lịch sử giá</Button>{!editingManual ? <Button size="sm" variant="outline" className="mt-2 h-8 w-full text-xs" onClick={() => setEditingManual(true)}>Nhập giá thủ công</Button> : <div className="mt-2 flex gap-2"><Input type="number" min="0" value={manualPrice} onChange={(event) => setManualPrice(event.target.value)} className="h-8 text-xs" placeholder="Giá mới" /><Button size="sm" className="h-8 bg-primary px-3 text-xs text-primary-foreground" disabled={isUpdatingPrice} onClick={() => { onUpdatePrice({ id: product.id, marketPrice: parseFloat(manualPrice) || 0 }); setEditingManual(false); }}>Lưu</Button></div>}</article>;
+  return <article className="lx-prow"><div className="flex items-start gap-3"><ProductImageAdjuster entity="product" id={product.id} kind={isCard ? "card" : "box-pack"} src={product.image} alt={product.name} initialZoom={product.imageZoom} initialPositionX={product.imagePositionX} initialPositionY={product.imagePositionY} className="h-[52px] w-[52px] shrink-0 rounded-[14px]" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-1.5"><p className="font-semibold text-foreground">{product.name}</p>{isCard && <RankBadge rank={product.condition} marketPrice={marketPrice} className="ml-1.5" />}</div><p className="mt-1 text-xs capitalize text-muted-foreground">{product.type} · {product.series || "Không có series"} · SL {quantity}</p><p className="mt-1 text-xs text-muted-foreground">Giá mua {formatYen(buyPrice)}</p></div><div className="shrink-0 text-right"><p className="text-[15px] font-bold leading-5 text-foreground">{marketPrice > 0 ? formatYen(marketPrice) : "—"}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{marketPrice > 0 ? "Theo rank đã chọn" : "Chưa có giá"}</p><div className="mt-1 flex justify-end"><PriceMovement24h movement={movement24h} /></div><p className={`mt-1 text-xs font-bold ${diff >= 0 ? "text-emerald-600" : "text-red-600"}`}>{marketPrice > 0 ? formatSignedYen(diff) : "—"}</p></div></div><p className={`mt-2 text-xs ${diff >= 0 ? "text-emerald-600" : "text-red-600"}`}>{marketPrice > 0 ? `${diffPercent >= 0 ? "+" : ""}${diffPercent.toFixed(1)}% · tổng chênh lệch ${formatYen(diff * quantity)}` : "Chưa đủ dữ liệu giá"}</p><div className="mt-3 flex gap-2"><Input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="Dán URL SNKRDUNK..." className="h-9 min-w-0 flex-1 bg-background text-xs" aria-label={`URL SNKRDUNK cho ${product.name}`} /><Button size="sm" variant="outline" className="h-9 px-2" onClick={() => onSaveUrl(product.id, url.trim())} disabled={!url.trim() || isSavingUrl} title="Lưu URL SNKRDUNK"><Save className="h-3.5 w-3.5" /></Button>{product.snkrdunkUrl && <a href={product.snkrdunkUrl} target="_blank" rel="noreferrer" className="rounded-md border border-border p-2 text-red-600" title="Mở trang SNKRDUNK"><ExternalLink className="h-4 w-4" /></a>}</div><div className="mt-2 flex items-center justify-between gap-2"><div className="flex min-w-0 flex-col items-start gap-1.5"><StatusBadge status={status} /><span className="min-w-0 text-[11px] text-muted-foreground">{syncError ? syncError : lastSynced ? `Cập nhật ${lastSynced}` : product.snkrdunkUrl ? "Chưa chạy đồng bộ" : "Cần gắn URL cụ thể"}</span></div><Button size="sm" className="h-8 shrink-0 bg-primary text-primary-foreground" onClick={() => onSync(product.id)} disabled={!product.snkrdunkUrl || isSyncing}>{isSyncing ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1 h-3.5 w-3.5" />} Đồng bộ</Button></div><Button size="sm" variant="outline" className="mt-2 h-8 w-full text-xs" onClick={() => onOpenHistory(product)}><BarChart3 className="mr-1 h-3.5 w-3.5" />Lịch sử giá</Button>{!editingManual ? <Button size="sm" variant="outline" className="mt-2 h-8 w-full text-xs" onClick={() => setEditingManual(true)}>Nhập giá thủ công</Button> : <div className="mt-2 flex gap-2"><Input type="number" min="0" value={manualPrice} onChange={(event) => setManualPrice(event.target.value)} className="h-8 text-xs" placeholder="Giá mới" /><Button size="sm" className="h-8 bg-primary px-3 text-xs text-primary-foreground" disabled={isUpdatingPrice} onClick={() => { onUpdatePrice({ id: product.id, marketPrice: parseFloat(manualPrice) || 0 }); setEditingManual(false); }}>Lưu</Button></div>}</article>;
 }

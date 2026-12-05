@@ -27,8 +27,9 @@ describe("Mobile bottom tab bar", () => {
     expect(tabBar).toContain("bg-red-500");
   });
 
-  it("highlights the active tab with the sky glass pill and hides on desktop", () => {
-    expect(tabBar).toContain("bg-sky-400/15 text-sky-300");
+  it("highlights the active tab with the sliding bubble and hides on desktop", () => {
+    expect(tabBar).toContain('className="u041-bub"');
+    expect(tabBar).toContain('aria-current={active ? "page" : undefined}');
     expect(tabBar).toContain("md:hidden");
   });
 

@@ -45,6 +45,7 @@ import { SupportDialog } from "./SupportDialog";
 import { Headphones } from "lucide-react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
+import "../styles/lucian-khung-app.css";
 
 const menuItems = [
   { icon: LayoutDashboard, label: "TCG Manager", path: "/thong-ke" },
@@ -165,6 +166,7 @@ function DashboardLayoutContent({
   const pullStartRef = useRef<{ x: number; y: number } | null>(null);
   const knownUnreadChyusenIdsRef = useRef<Set<number> | null>(null);
   const activeMenuItem = menuItems.find(item => isMenuItemActive(location, item.path));
+  const activeMenuIndex = menuItems.findIndex(item => isMenuItemActive(location, item.path));
   const isMobile = useIsMobile();
   const { data: chyusenNotifications = [] } = trpc.chyusen.notifications.useQuery(undefined, { staleTime: 60_000, refetchInterval: 60_000 });
   const { data: chyusenNotificationSettings } = trpc.chyusen.notificationSettings.useQuery(undefined, { staleTime: 60_000 });
@@ -279,7 +281,7 @@ function DashboardLayoutContent({
   return (
     <>
       <div aria-hidden className="ambient-glow" />
-      <div className="relative" ref={sidebarRef}>
+      <div className="relative lx-khung" ref={sidebarRef}>
           <Sidebar collapsible="icon" variant="floating" className="border-r-0" disableTransition={isResizing}>
           <SidebarHeader className="h-16 justify-center border-b border-white/10">
             <div className={`flex items-center gap-3 px-2 transition-all w-full ${isCollapsed ? "justify-center px-0" : ""}`}>
@@ -330,7 +332,30 @@ function DashboardLayoutContent({
           </div>
 
           <SidebarContent className="gap-0">
-            <SidebarMenu className="px-2 py-1">
+            <SidebarMenu
+              className="px-2 py-1"
+              onKeyDown={(e) => {
+                /* #417: ArrowUp/ArrowDown moves focus between menu items. */
+                if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[data-sidebar="menu-button"]'));
+                const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                if (idx < 0) return;
+                const next = e.key === "ArrowDown" ? buttons[idx + 1] : buttons[idx - 1];
+                if (next) {
+                  e.preventDefault();
+                  next.focus();
+                }
+              }}
+            >
+              {/* #417: spring highlight pill sliding behind the active item
+                  (menu rows are 38px with a 4px gap and 4px top padding). */}
+              {activeMenuIndex >= 0 && (
+                <li
+                  aria-hidden="true"
+                  className="u417-pl"
+                  style={{ "--py": `${4 + activeMenuIndex * 42}px` } as CSSProperties}
+                />
+              )}
               {menuItems.map(item => {
                 const isActive = isMenuItemActive(location, item.path);
                 return (
@@ -344,7 +369,7 @@ function DashboardLayoutContent({
                       <item.icon className={`h-4 w-4 ${isActive ? "text-primary drop-shadow-[0_0_6px_rgba(74,222,128,0.8)]" : ""}`} />
                       <span>{item.label}</span>
                       {item.path === "/chyusen" && unreadChyusenCount > 0 && (
-                        <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white group-data-[collapsible=icon]:hidden">
+                        <span className="lx-bd-pop ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white group-data-[collapsible=icon]:hidden">
                           {unreadChyusenCount > 99 ? "99+" : unreadChyusenCount}
                         </span>
                       )}

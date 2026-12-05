@@ -1,5 +1,25 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.10 — 2026-12-05
+
+Hoàn tất chương trình thiết kế lại: Bốc thăm, Lịch sử bốc thăm, Thống kê, Báo cáo, Khung app (sidebar có viên highlight trượt, thanh tab dưới dạng bong bóng trượt) và Hàng đang giao theo mẫu lucian đã duyệt. Trang Đăng nhập giữ nguyên giao diện, chỉ thêm hiệu ứng chuyển động cho nút gửi/nhãn/tab và thiết kế lại ô OTP thành 6 ô nhập trên cùng state otpCode như chủ app yêu cầu. Welcome và Chọn dòng thẻ giữ nguyên theo quyết định của chủ app. Khẳng định tab đang chọn trong `server/mobileUiUpgrade.test.ts` cập nhật theo marker bong bóng u041-bub mới.
+
+## 1.2.9 — 2026-12-05
+
+Mở rộng hiệu ứng chữ RGB: trước đây hiệu ứng cầu vồng chảy chỉ áp cho logo và chữ hạng/độ hiếm trên huy hiệu. Theo quyết định của chủ app, nay áp thêm cho tiêu đề chính của 16 trang (class page-title-rgb, cùng nhóm được điều khiển bởi cài đặt data-rgb-effects) — bật/tắt, tốc độ và màu trong Cài đặt điều khiển cả tiêu đề; tắt RGB thì tiêu đề trở lại bình thường. Các test `server/rgbEffects.test.ts`, `server/tcgLogoRgb.test.ts` và `server/dashboardProfitRgb.test.ts` đạt.
+
+## 1.2.8 — 2026-12-05
+
+Thiết kế lại 4 màn hình Sản phẩm, Kho hàng, Mua hàng và Bán hàng theo mẫu lucian đã duyệt (đợt 1): tab lọc loại dạng viên thuốc trượt và thẻ sản phẩm mới, thẻ chỉ số đầu trang Kho hàng, danh sách đơn mua sắp xếp với hàng bay về vị trí mới, khối doanh thu theo kỳ ở Bán hàng. Thứ tự sắp xếp mặc định theo ngày mua mới nhất và các quy tắc kế toán giữ nguyên; toàn bộ test liên quan gồm `server/comboSale.test.ts` và `server/purchaseLedgerConsistency.test.ts` đạt.
+
+## 1.2.7 — 2026-12-05
+
+Thiết kế lại 6 màn hình Marketplace, Cửa hàng SNKR, Thông báo, Nhật ký hoạt động, Thùng rác và Cài đặt theo các mẫu lucian đã được chủ app duyệt (đợt 2): biểu đồ giá vuốt xem từng điểm ở Marketplace, thẻ theo dõi SNKR kèm sparkline, danh sách thông báo và dòng thời gian hoạt động mới, công tắc kiểu mới ở Cài đặt. Chỉ thay trình bày, toàn bộ logic và dữ liệu giữ nguyên. Trong lúc port, nút xóa ở lưới SNKR bị mất màu đỏ cảnh báo — đã khôi phục bằng class lx-del và cập nhật khẳng định trong `server/snkrShopGridDetailUi.test.ts` theo marker mới.
+
+## 1.2.6 — 2026-12-05
+
+Từ bản 1.2.2 đến 1.2.5 không bản nào tăng bộ nhớ đệm giao diện (APP_SHELL_CACHE) — nó kẹt ở v11 từ thời 1.2.1, nên app đã cài trên điện thoại nhận giao diện mới chậm và dễ hiện bản cũ sau mỗi lần đồng bộ. Nay tăng APP_SHELL_CACHE lên v12 để app cài sẵn bỏ bộ đệm cũ và nhận bản mới ngay lần mở tới. `server/appLoadSpeed.test.ts` kiểm tra đúng tên bộ đệm v12 trong sw.js.
+
 ## 1.2.5 — 2026-12-03
 
 Link pack mặc định của SNKRDUNK luôn trả ¥1,000 — đó không phải giá thị trường thật của pack, nhưng luồng đồng bộ giá trước đây ghi thẳng ¥1,000 làm giá thị trường, làm sai giá trị kho của mọi pack đã đồng bộ. Nay khi SNKRDUNK trả đúng ¥1,000 cho sản phẩm loại pack, app để giá thị trường là 0; giá pack thấp hơn hoặc cao hơn ¥1,000 vẫn được ghi làm giá thị trường như thường. Box và card không thay đổi. `server/snkrdunkPackDefaultPrice.test.ts` kiểm tra quy tắc giá mặc định của pack.

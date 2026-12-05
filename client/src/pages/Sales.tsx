@@ -1,14 +1,14 @@
 import { ComboDetails, ComboSaleDialog } from "@/components/ComboSaleDialog";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import "../styles/lucian-ban-hang.css";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { Plus, Search, DollarSign, Calendar, TrendingUp, ArrowUpDown, ArrowUp, ArrowDown, Pencil, Pin, Trash2, X, Eye } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Plus, Search, DollarSign, ArrowUpDown, ArrowUp, ArrowDown, Pencil, Pin, Trash2, X, Eye } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -34,6 +34,8 @@ const PLATFORMS = [
   { value: "offline", label: "Offline" },
 ];
 const ADD_SALE_LOCATION_VALUE = "__add_sale_location";
+// Row art gradients from the approved Lucian sales demo (cycled by row index).
+const SALE_ROW_GRADIENTS = ["linear-gradient(140deg,#3D8BFF,#8B6CFF)", "linear-gradient(140deg,#FF7A45,#E5484D)", "linear-gradient(140deg,#FFB547,#FF7A45)", "linear-gradient(140deg,#34C77B,#119C72)", "linear-gradient(140deg,#8B6CFF,#B04FD0)", "linear-gradient(140deg,#22C3A6,#3D8BFF)"];
 
 type SortField = "date" | "price" | "name";
 type SortDirection = "asc" | "desc";
@@ -249,10 +251,10 @@ export default function Sales() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="lx-ban-hang space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Bán Hàng</h1>
+          <h1 className="page-title-rgb text-2xl font-bold text-foreground">Bán Hàng</h1>
           <p className="text-muted-foreground text-sm mt-1">Quản lý giao dịch bán hàng</p>
         </div>
         <div className="flex flex-wrap justify-end gap-2"><ComboSaleDialog products={inventoryProducts ?? []} online={online} onSaved={invalidateAll} />
@@ -393,12 +395,13 @@ export default function Sales() {
 
       <OfflineSaleDrafts refreshKey={draftsRefreshKey} />
 
+      <SalesPeriodSummary sales={sales ?? []} activePeriod={quickPeriod} onSelectPeriod={applyQuickPeriod} />
+
       {/* Compact filters */}
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card/60 p-3 shadow-sm">
         <div className="flex flex-wrap items-end justify-center gap-2 sm:justify-start">
           <div className="w-[124px] sm:w-[170px]"><Label htmlFor="sales-from-date" className="mb-1 block text-[11px] text-muted-foreground">Từ ngày</Label><div className="relative"><Input id="sales-from-date" type="date" value={fromDate} max={toDate || undefined} onChange={(event) => { setFromDate(event.target.value); setQuickPeriod(null); }} className={`sales-date-input h-8 px-2 text-xs ${fromDate ? "" : "text-transparent"}`} aria-label="Từ ngày" /><span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-2 flex items-center text-xs text-muted-foreground ${fromDate ? "hidden" : ""}`}>Chọn ngày</span></div></div>
           <div className="w-[124px] sm:w-[170px]"><Label htmlFor="sales-to-date" className="mb-1 block text-[11px] text-muted-foreground">Đến ngày</Label><div className="relative"><Input id="sales-to-date" type="date" value={toDate} min={fromDate || undefined} onChange={(event) => { setToDate(event.target.value); setQuickPeriod(null); }} className={`sales-date-input h-8 px-2 text-xs ${toDate ? "" : "text-transparent"}`} aria-label="Đến ngày" /><span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-2 flex items-center text-xs text-muted-foreground ${toDate ? "hidden" : ""}`}>Chọn ngày</span></div></div>
-          <div className="flex w-full justify-center gap-1.5 sm:w-auto sm:justify-start">{([['today', 'Hôm nay'], ['week', 'Tuần này'], ['month', 'Tháng này']] as const).map(([period, label]) => <Button key={period} type="button" variant={quickPeriod === period ? "secondary" : "ghost"} size="sm" className={`h-8 px-2 text-[11px] ${quickPeriod === period ? "bg-primary/15 text-primary hover:bg-primary/20" : "text-muted-foreground hover:text-foreground"}`} onClick={() => applyQuickPeriod(period)}>{label}</Button>)}</div>
           {hasDateFilter && <Button type="button" variant="ghost" size="sm" className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground" onClick={resetDateFilter}><X className="mr-1 h-3.5 w-3.5" />Xóa ngày</Button>}
           <div className="flex items-center rounded-md bg-muted/60 px-2.5 py-2 text-xs text-muted-foreground sm:ml-auto">{hasDateFilter ? `${formatFilterDate(fromDate)} — ${formatFilterDate(toDate)}` : "Tất cả thời gian"}</div>
         </div>
@@ -446,55 +449,45 @@ export default function Sales() {
         </div>
       ) : (
         <div className="space-y-3">
-          {sortedSales.map((sale: any) => (
-            <Card key={sale.id} id={`order-${sale.id}`} className="bg-card neon-card target:ring-2 target:ring-primary">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-lg bg-green-500/10 flex items-center justify-center">
-                      <TrendingUp className="h-5 w-5 text-green-400" />
-                    </div>
-                    <div>
-                      <a className="mr-2 text-xs underline" href={`/giao-hang?don=${sale.id}`}>Giao hàng</a>
-                      {sale.comboId && <ComboDetails id={sale.comboId} />}
-                      <p className="font-medium text-sm">{sale.productName || 'Sản phẩm'}</p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-2">
-                        <Calendar className="h-3 w-3" />
-                        {new Date(sale.saleDate).toLocaleDateString('vi-VN')}
-                        <span>•</span>
-                        {sale.saleLocation || PLATFORMS.find(p => p.value === sale.platform)?.label || sale.platform}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">Đã bán {sale.quantity} cái · {formatYen(sale.quantity > 0 ? Math.round(Number(sale.totalRevenue) / sale.quantity) : 0)} / cái</p>
-                    </div>
-                 </div>
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <p className="whitespace-nowrap font-bold text-sm">{formatYen(Number(sale.totalRevenue))}</p>
-                      <p className={`whitespace-nowrap text-xs font-medium ${Number(sale.profit) >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                        {formatSignedYen(Number(sale.profit))}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-blue-400" onClick={() => handleEditClick(sale)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-green-400" onClick={() => { setSelectedSale(sale); setShowReceipt(true); }}>
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-red-400" onClick={() => handleDeleteClick(sale)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
+          {sortedSales.map((sale: any, index: number) => (
+            <div key={sale.id} id={`order-${sale.id}`} className="srow target:ring-2 target:ring-primary" style={{ display: "block" }}>
+              <div className="lx-srow-top">
+                <span className="srow-art" style={{ "--g": SALE_ROW_GRADIENTS[index % SALE_ROW_GRADIENTS.length] } as CSSProperties} aria-hidden="true" />
+                <div className="srow-main">
+                  <a className="mr-2 text-xs underline" href={`/giao-hang?don=${sale.id}`}>Giao hàng</a>
+                  {sale.comboId && <ComboDetails id={sale.comboId} />}
+                  <b>{sale.productName || 'Sản phẩm'}</b>
+                  <small>
+                    {new Date(sale.saleDate).toLocaleDateString('vi-VN')}
+                    {" · "}
+                    {sale.saleLocation || PLATFORMS.find(p => p.value === sale.platform)?.label || sale.platform}
+                  </small>
+                  <small>Đã bán {sale.quantity} cái · {formatYen(sale.quantity > 0 ? Math.round(Number(sale.totalRevenue) / sale.quantity) : 0)} / cái</small>
                 </div>
-                <SaleProfitDetails sale={sale} />
-              </CardContent>
-            </Card>
+                <div className="srow-right">
+                  <div className="srow-price">{formatYen(Number(sale.totalRevenue))}</div>
+                  <span className={`profit${Number(sale.profit) < 0 ? " neg" : ""}`}>
+                    {formatSignedYen(Number(sale.profit))}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-blue-400" onClick={() => handleEditClick(sale)}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-green-400" onClick={() => { setSelectedSale(sale); setShowReceipt(true); }}>
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-red-400" onClick={() => handleDeleteClick(sale)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+              <SaleProfitDetails sale={sale} />
+            </div>
           ))}
 
           {/* Total Summary */}
-          <Card className="bg-card border-primary/30 border-2">
-            <CardContent className="p-4">
+          <div className="lx-sumcard">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -515,8 +508,7 @@ export default function Sales() {
                 </div>
               </div>
               <div className="mt-4 border-t border-border pt-3"><p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground">Chi tiết sản phẩm đã bán</p><div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">{totals.products.map((product) => <div key={product.key} className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-2.5 py-2 text-xs"><div className="min-w-0"><p className="truncate font-semibold text-foreground">{product.productName}</p><p className="mt-0.5 text-muted-foreground">{product.transactionCount} giao dịch · {product.quantity} cái</p><p className="mt-0.5 text-amber-400">Giá vốn: {formatYen(product.totalCostBasis)} · {formatYen(product.averageUnitCost)} / cái</p></div><div className="shrink-0 text-right"><p className="font-semibold text-foreground">{formatYen(product.totalRevenue)}</p><p className="mt-0.5 text-muted-foreground">Bán: {formatYen(product.averageUnitPrice)} / cái</p></div></div>)}</div></div>
-            </CardContent>
-          </Card>
+          </div>
        </div>
       )}
 
@@ -595,6 +587,223 @@ export default function Sales() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Lucian UX/UI Prompt #047 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#047
+// Period segmented control as the page's revenue summary. Picking a period
+// also applies the page's quick date filter (the same ranges the old quick
+// buttons applied). All figures are computed from the sales already loaded
+// for the page: revenue of the period, % change vs the previous equal-length
+// period, and the chart line from 14 equal time buckets of real revenue.
+// The count-up / chart-morph tween follows the element's script (750ms,
+// easeOutQuart); the label and change chip are rendered by React, the number,
+// % text and chart paths are painted by the effect — never both.
+// ---------------------------------------------------------------------------
+
+const PERIOD_OPTIONS: ReadonlyArray<{ key: SaleQuickPeriod; label: string }> = [
+  { key: "today", label: "Hôm nay" },
+  { key: "week", label: "Tuần này" },
+  { key: "month", label: "Tháng này" },
+];
+const PERIOD_BUCKETS = 14;
+
+type PeriodStat = { label: string; value: number; pct: number; pts: number[] };
+
+function toDateInputValue(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function computePeriodStat(sales: any[], period: SaleQuickPeriod): PeriodStat {
+  const range = getQuickSaleDateRange(period);
+  const current = filterSalesByDateRange(sales, range.fromDate, range.toDate);
+  const value = summarizeSales(current).totalRevenue;
+
+  const from = new Date(`${range.fromDate}T00:00:00`);
+  const to = new Date(`${range.toDate}T00:00:00`);
+  const days = Math.round((to.getTime() - from.getTime()) / 86400000) + 1;
+  const prevTo = new Date(from);
+  prevTo.setDate(prevTo.getDate() - 1);
+  const prevFrom = new Date(prevTo);
+  prevFrom.setDate(prevFrom.getDate() - (days - 1));
+  const prevValue = summarizeSales(filterSalesByDateRange(sales, toDateInputValue(prevFrom), toDateInputValue(prevTo))).totalRevenue;
+  const pct = prevValue > 0 ? ((value - prevValue) / prevValue) * 100 : 0;
+
+  const span = (days * 86400000) / PERIOD_BUCKETS;
+  const buckets = new Array<number>(PERIOD_BUCKETS).fill(0);
+  current.forEach((sale: any) => {
+    const t = new Date(sale.saleDate).getTime();
+    if (Number.isNaN(t)) return;
+    const i = Math.min(PERIOD_BUCKETS - 1, Math.max(0, Math.floor((t - from.getTime()) / span)));
+    buckets[i] += Number(sale.totalRevenue || 0);
+  });
+  const max = Math.max(...buckets);
+  const pts = buckets.map((b) => (max > 0 ? 0.15 + (b / max) * 0.8 : 0.15));
+
+  const label = period === "today"
+    ? `Doanh thu hôm nay · ${String(to.getDate()).padStart(2, "0")}/${String(to.getMonth() + 1).padStart(2, "0")}`
+    : period === "week"
+      ? "Doanh thu tuần này"
+      : `Doanh thu tháng ${to.getMonth() + 1} (đến nay)`;
+  return { label, value, pct, pts };
+}
+
+function SalesPeriodSummary({ sales, activePeriod, onSelectPeriod }: {
+  sales: any[];
+  activePeriod: SaleQuickPeriod | null;
+  onSelectPeriod: (period: SaleQuickPeriod) => void;
+}) {
+  const [periodIdx, setPeriodIdx] = useState(2);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const shownRef = useRef<{ v: number; p: number; pts: number[] } | null>(null);
+  const gradientId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const stats = useMemo(() => PERIOD_OPTIONS.map((option) => computePeriodStat(sales, option.key)), [sales]);
+  const data = stats[periodIdx];
+
+  // Follow the page filter when it is set from elsewhere (e.g. a segment
+  // click already matches; a reset leaves the summary on its last period).
+  useEffect(() => {
+    if (!activePeriod) return;
+    const i = PERIOD_OPTIONS.findIndex((option) => option.key === activePeriod);
+    if (i >= 0) setPeriodIdx(i);
+  }, [activePeriod]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const seg = root.querySelector<HTMLElement>(".u047-seg");
+    const knob = root.querySelector<HTMLElement>(".u047-knob");
+    const opts = Array.from(root.querySelectorAll<HTMLElement>(".u047-opt"));
+    const num = root.querySelector<HTMLElement>(".u047-num");
+    const pct = root.querySelector<HTMLElement>(".u047-chg > span");
+    const area = root.querySelector<SVGPathElement>(".u047-area");
+    const line = root.querySelector<SVGPathElement>(".u047-line");
+    const dot = root.querySelector<SVGCircleElement>(".u047-dot");
+    const halo = root.querySelector<SVGCircleElement>(".u047-halo");
+    if (!seg || !knob || !num || !pct || !area || !line || !dot || !halo) return;
+
+    const target = stats[periodIdx];
+    if (!shownRef.current) shownRef.current = { v: 0, p: 0, pts: target.pts.map(() => 0.15) };
+
+    const place = () => {
+      const o = opts[periodIdx];
+      if (!o) return;
+      knob.style.setProperty("--l", `${o.offsetLeft}px`);
+      knob.style.setProperty("--r", `${seg.clientWidth - o.offsetLeft - o.offsetWidth}px`);
+    };
+    place();
+
+    const xy = (pts: number[]) => pts.map((v, i) => [i * 350 / (pts.length - 1), 140 - Math.max(0.05, Math.min(0.98, v)) * 120] as const);
+    const path = (p: ReadonlyArray<readonly [number, number]>) => {
+      let d = `M${p[0][0]},${p[0][1]}`;
+      for (let i = 0; i < p.length - 1; i++) {
+        const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c;
+        d += `C${(b[0] + (c[0] - a[0]) / 6).toFixed(1)},${(b[1] + (c[1] - a[1]) / 6).toFixed(1)} ${(c[0] - (e[0] - b[0]) / 6).toFixed(1)},${(c[1] - (e[1] - b[1]) / 6).toFixed(1)} ${c[0].toFixed(1)},${c[1].toFixed(1)}`;
+      }
+      return d;
+    };
+    const paint = (shown: { v: number; p: number; pts: number[] }) => {
+      const points = xy(shown.pts);
+      const d = path(points);
+      const last = points[points.length - 1];
+      line.setAttribute("d", d);
+      area.setAttribute("d", `${d}L350,150L0,150Z`);
+      dot.setAttribute("cx", String(last[0]));
+      dot.setAttribute("cy", String(last[1]));
+      halo.setAttribute("cx", String(last[0]));
+      halo.setAttribute("cy", String(last[1]));
+      num.textContent = formatYen(Math.round(shown.v));
+      pct.textContent = `${Math.abs(shown.p).toFixed(1)}%`;
+    };
+
+    let raf = 0;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      shownRef.current = { v: target.value, p: target.pct, pts: target.pts.slice() };
+      paint(shownRef.current);
+    } else {
+      const from = { v: shownRef.current.v, p: shownRef.current.p, pts: shownRef.current.pts.slice() };
+      const duration = 750;
+      let t0 = 0;
+      const step = (now: number) => {
+        if (!root.isConnected) return;
+        if (!t0) t0 = now;
+        const k = Math.min(1, (now - t0) / duration);
+        const e = 1 - Math.pow(1 - k, 4);
+        const shown = {
+          v: from.v + (target.value - from.v) * e,
+          p: from.p + (target.pct - from.p) * e,
+          pts: from.pts.map((v, i) => v + (target.pts[i] - v) * e),
+        };
+        shownRef.current = shown;
+        paint(shown);
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }
+    window.addEventListener("resize", place);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", place); };
+  }, [stats, periodIdx]);
+
+  const select = (i: number, focus = false) => {
+    const seg = rootRef.current?.querySelector(".u047-seg");
+    if (seg && i !== periodIdx) {
+      seg.classList.toggle("go-r", i > periodIdx);
+      seg.classList.toggle("go-l", i < periodIdx);
+    }
+    setPeriodIdx(i);
+    onSelectPeriod(PERIOD_OPTIONS[i].key);
+    if (focus) rootRef.current?.querySelectorAll<HTMLElement>(".u047-opt")[i]?.focus();
+  };
+  const handleKeyDown = (e: React.KeyboardEvent, i: number) => {
+    const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (d) { e.preventDefault(); select((i + d + PERIOD_OPTIONS.length) % PERIOD_OPTIONS.length, true); }
+  };
+
+  return (
+    <div ref={rootRef} className="ux u047">
+      <div className="u047-seg" role="radiogroup" aria-label="Kỳ doanh thu">
+        <span className="u047-knob" aria-hidden="true" />
+        {PERIOD_OPTIONS.map((option, i) => (
+          <button
+            key={option.key}
+            type="button"
+            role="radio"
+            aria-checked={periodIdx === i}
+            tabIndex={periodIdx === i ? 0 : -1}
+            className="u047-opt"
+            onClick={() => select(i)}
+            onKeyDown={(e) => handleKeyDown(e, i)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <div className="u047-lab">{data.label}</div>
+      <div className="u047-row" aria-live="polite">
+        <span className="u047-num">{formatYen(0)}</span>
+        <span className={`u047-chg${data.pct < 0 ? " down" : ""}`} aria-label={`${data.pct < 0 ? "Giảm" : "Tăng"} ${Math.abs(data.pct).toFixed(1)}% so với kỳ trước`}>
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 7.5L6 4l3.5 3.5" /></svg>
+          <span />
+        </span>
+      </div>
+      <div className="u047-chart" aria-hidden="true">
+        <svg viewBox="0 0 350 150" preserveAspectRatio="xMidYMax meet">
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style={{ stopColor: "var(--ux-accent)", stopOpacity: 0.28 }} />
+              <stop offset="1" style={{ stopColor: "var(--ux-accent)", stopOpacity: 0 }} />
+            </linearGradient>
+          </defs>
+          <g className="u047-grid"><line x1="0" x2="350" y1="40" y2="40" /><line x1="0" x2="350" y1="85" y2="85" /></g>
+          <path className="u047-area" fill={`url(#${gradientId})`} />
+          <path className="u047-line" />
+          <circle className="u047-halo" r="9" />
+          <circle className="u047-dot" r="5.5" />
+        </svg>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,113 @@
+/* Lucian UX/UI ports for the Settings page (Cài đặt).
+   Elements: #433 (switch + radio controls), #023 (expanding Chyusen
+   notification card). Token mapping: every --ux-* token points at the app's
+   own theme variables, scoped to the page wrapper .lx-cai-dat (light) and
+   .dark .lx-cai-dat (dark). */
+
+.lx-cai-dat {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--muted);
+  --ux-surface-3: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--secondary-foreground);
+  --ux-ink-3: var(--muted-foreground);
+  --ux-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --ux-line-2: color-mix(in srgb, var(--foreground) 18%, transparent);
+  --ux-accent: var(--primary);
+  --ux-accent-2: var(--chart-2);
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ux-accent-ink: var(--primary-foreground);
+  --ux-mint: #119C72;
+  --ux-warn: #D6731E;
+  --ux-danger: var(--destructive);
+  --ux-shadow: rgba(40, 30, 80, .14);
+  --ux-shadow-strong: rgba(40, 30, 80, .3);
+  --ux-grad: linear-gradient(120deg, var(--primary), var(--chart-2) 55%, var(--ux-mint));
+  --ux-ease: cubic-bezier(.2, .8, .2, 1);
+  --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
+}
+.dark .lx-cai-dat {
+  --ux-mint: #7EE8C0;
+  --ux-warn: #FFB26B;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ux-shadow: rgba(0, 0, 0, .45);
+  --ux-shadow-strong: rgba(0, 0, 0, .72);
+}
+
+/* Lucian .ux base rules (font follows the app font via inherit). */
+.lx-cai-dat.ux, .lx-cai-dat .ux, .lx-cai-dat.ux *, .lx-cai-dat .ux *, .lx-cai-dat.ux *::before, .lx-cai-dat .ux *::before, .lx-cai-dat.ux *::after, .lx-cai-dat .ux *::after { box-sizing: border-box; }
+.lx-cai-dat .ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -.01em;
+  -webkit-tap-highlight-color: transparent;
+}
+.lx-cai-dat .ux :focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .lx-cai-dat .ux, .lx-cai-dat .ux *, .lx-cai-dat .ux *::before, .lx-cai-dat .ux *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Lucian UX/UI Prompt #433 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#433 */
+/* Switch + radio controls (checkbox part of #433 is used on the Trash page). */
+.u433-row{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:550;letter-spacing:-.01em;cursor:pointer;-webkit-user-select:none;user-select:none}
+.u433-in{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.u433-rd{position:relative;flex:none;width:26px;height:26px;display:grid;place-items:center;background:var(--ux-surface);box-shadow:inset 0 0 0 1.75px var(--ux-line-2);transition:background-color .2s var(--ux-ease),box-shadow .2s var(--ux-ease);border-radius:50%}
+.u433-rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ux-accent-ink);transform:scale(0);transition:transform .2s var(--ux-ease)}
+.u433-row:hover .u433-rd{box-shadow:inset 0 0 0 1.75px color-mix(in srgb,var(--ux-ink) 40%,transparent)}
+.u433-in:checked+.u433-rd{background:var(--ux-accent);box-shadow:inset 0 0 0 1.75px var(--ux-accent)}
+.u433-in:checked+.u433-rd::after{transform:scale(1);transition:transform .55s cubic-bezier(.3,1.9,.5,1)}
+.u433-row:active .u433-rd{transform:scale(.88);transition:transform .1s var(--ux-ease)}
+.u433-sw{position:relative;flex:none;width:54px;height:32px;margin-left:auto;border-radius:999px;background:var(--ux-surface-3);background:light-dark(var(--ux-surface-3),var(--ux-surface-2));box-shadow:inset 0 0 0 1px var(--ux-line);transition:background-color .3s var(--ux-ease)}
+.u433-sw::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2),0 3px 8px -2px rgba(0,0,0,.25);transition:transform .55s cubic-bezier(.3,1.5,.5,1),width .3s cubic-bezier(.3,1.5,.5,1)}
+.u433-in:checked+.u433-sw{background:var(--ux-accent)}
+.u433-in:checked+.u433-sw::after{transform:translateX(22px)}
+.u433-row.is-press .u433-sw::after{width:33px}
+.u433-row.is-press .u433-in:checked+.u433-sw::after{transform:translateX(15px)}
+.u433-in:focus-visible+span{outline:2px solid var(--ux-accent);outline-offset:3px}
+.lx-cai-dat .u433-in:disabled+.u433-sw{opacity:.45}
+
+/* Lucian UX/UI Prompt #023 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#023 */
+/* Expanding settings card — height made fluid for the app's 6 rows.
+   The demo's sliding-pill single-select sub-options become a wrap of the
+   app's existing multi-select deadline chips (.lx-chips-wrap). */
+.u023{position:relative;display:flex;flex-direction:column;width:100%;padding:22px 20px 18px;border-radius:28px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line),0 30px 60px -36px var(--ux-shadow-strong)}
+.u023-top{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}
+.u023-top b{font-size:20px;font-weight:760;letter-spacing:-.035em}
+.u023-badge{font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--ux-accent-soft);color:var(--ux-accent);font-variant-numeric:tabular-nums;transition:background-color .3s,color .3s}
+.u023-item{border-top:1px solid var(--ux-line)}
+.u023-head{display:flex;align-items:center;gap:14px;padding:14px 4px}
+.u023-ic{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--g);transition:filter .5s var(--ux-ease),opacity .5s var(--ux-ease)}
+.u023-ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.u023-item.is-off .u023-ic{filter:grayscale(1);opacity:.45}
+.u023-t{flex:1;min-width:0}
+.u023-t b{display:block;font-size:15.5px;font-weight:680;letter-spacing:-.02em}
+.u023-t small{display:block;margin-top:2px;font-size:13px;color:var(--ux-ink-3)}
+.u023-sw{position:relative;width:52px;height:32px;flex:none;border:0;padding:0;border-radius:999px;background:var(--ux-surface-3);background:light-dark(var(--ux-surface-3),var(--ux-surface-2));transition:background-color .4s var(--ux-ease);cursor:pointer}
+.u023-sw::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 6px -1px rgba(0,0,0,.3);transition:transform .5s var(--ux-spring),width .25s var(--ux-ease)}
+.u023-sw:active::after{width:32px}
+.u023-sw[aria-checked="true"]{background:var(--ux-mint)}
+.u023-sw[aria-checked="true"]::after{transform:translateX(20px)}
+.u023-sw[aria-checked="true"]:active::after{transform:translateX(14px)}
+.u023-sw:focus-visible{outline:2px solid var(--ux-accent);outline-offset:3px}
+.u023-more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ux-ease)}
+.u023-more.is-open{grid-template-rows:1fr}
+.u023-more>div{overflow:hidden;min-height:0}
+.u023-opts{position:relative;display:flex;margin:0 4px 16px 58px;padding:4px;border-radius:12px;background:var(--ux-surface-2);opacity:0;transform:translateY(-8px);transition:opacity .3s var(--ux-ease),transform .5s var(--ux-spring)}
+.u023-more.is-open .u023-opts{opacity:1;transform:none;transition-delay:.12s}
+.u023-pill{position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px) / 3);border-radius:9px;background:var(--ux-surface);box-shadow:0 1px 0 var(--ux-line),0 4px 10px -6px var(--ux-shadow-strong);transform:translateX(calc(var(--i,1) * 100%));transition:transform .5s var(--ux-spring)}
+.u023-opt{position:relative;flex:1;height:34px;border:0;background:none;border-radius:9px;font-size:13.5px;font-weight:650;color:var(--ux-ink-3);transition:color .3s var(--ux-ease)}
+.u023-opt[aria-checked="true"]{color:var(--ux-ink)}
+.u023-opt:focus-visible{outline:2px solid var(--ux-accent);outline-offset:1px}
+.u023-all{margin-top:14px;height:48px;border:0;border-radius:15px;background:var(--ux-surface-2);font-size:14.5px;font-weight:680;color:var(--ux-ink-2);transition:background-color .3s var(--ux-ease),color .3s var(--ux-ease),transform .4s var(--ux-spring);cursor:pointer}
+.u023-all:hover{color:var(--ux-danger);background:color-mix(in srgb,var(--ux-danger) 10%,var(--ux-surface-2))}
+.u023-all:active{transform:scale(.98)}
+.u023-all:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+.lx-chips-wrap{position:relative;display:flex;flex-wrap:wrap;gap:6px;margin:0 4px 16px 58px;padding:8px;border-radius:12px;background:var(--ux-surface-2);opacity:0;transform:translateY(-8px);transition:opacity .3s var(--ux-ease),transform .5s var(--ux-spring)}
+.u023-more.is-open .lx-chips-wrap{opacity:1;transform:none;transition-delay:.12s}

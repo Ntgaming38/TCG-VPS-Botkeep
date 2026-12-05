@@ -1,0 +1,108 @@
+/* Trang Thông báo — port phần tử Lucian #074 (xem khối bản quyền bên dưới).
+   Token --ux-* ánh xạ về biến theme của app, scoped theo class bọc của trang. */
+.lx-thong-bao {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--muted-foreground);
+  --ux-ink-3: color-mix(in srgb, var(--muted-foreground) 72%, var(--background));
+  --ux-line: var(--border);
+  --ux-accent: var(--primary);
+  --ux-shadow-strong: color-mix(in srgb, var(--foreground) 30%, transparent);
+  --ux-ease: cubic-bezier(.2, .8, .2, 1);
+  --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
+}
+
+.dark .lx-thong-bao {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--muted-foreground);
+  --ux-ink-3: color-mix(in srgb, var(--muted-foreground) 72%, var(--background));
+  --ux-line: var(--border);
+  --ux-accent: var(--primary);
+  --ux-shadow-strong: rgba(0, 0, 0, .65);
+  --ux-ease: cubic-bezier(.2, .8, .2, 1);
+  --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
+}
+
+/* .ux base rules (scoped theo trang) */
+.lx-thong-bao .ux,
+.lx-thong-bao .ux *,
+.lx-thong-bao .ux *::before,
+.lx-thong-bao .ux *::after {
+  box-sizing: border-box;
+}
+
+.lx-thong-bao .ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -.01em;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lx-thong-bao .ux :focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lx-thong-bao .ux,
+  .lx-thong-bao .ux *,
+  .lx-thong-bao .ux *::before,
+  .lx-thong-bao .ux *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Lucian UX/UI Prompt #074 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#074 */
+/* #074 notification list — panel laid into the page flow (bản demo đã chốt) */
+.u074{position:relative;width:100%}
+.u074-top{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 4px 0 8px}
+.u074-top b{font-size:18px;font-weight:850;letter-spacing:-.04em}
+.u074-bell{position:relative;width:48px;height:48px;border:0;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--ux-surface);color:var(--ux-ink);box-shadow:0 0 0 1px var(--ux-line),0 10px 20px -14px var(--ux-shadow-strong);transition:transform .3s var(--ux-spring)}
+.u074-bell:active{transform:scale(.9)}
+.u074-bell:focus-visible{outline:2px solid var(--ux-accent);outline-offset:3px}
+.u074-bell svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform-origin:50% 15%}
+.u074-bell.ring svg{animation:u074-ring .9s var(--ux-ease)}
+@keyframes u074-ring{10%{transform:rotate(18deg)}25%{transform:rotate(-16deg)}40%{transform:rotate(12deg)}55%{transform:rotate(-8deg)}70%{transform:rotate(4deg)}}
+.u074-badge{position:absolute;right:4px;top:4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#FF5A6E;color:#fff;font-size:11px;font-weight:850;line-height:20px;text-align:center;box-shadow:0 0 0 2.5px var(--ux-surface);font-variant-numeric:tabular-nums;transition:transform .4s var(--ux-spring)}
+.u074-badge.zero{transform:scale(0)}
+.u074-pan{position:relative;display:flex;flex-direction:column;border-radius:24px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line),0 30px 50px -30px var(--ux-shadow-strong);transform-origin:calc(100% - 28px) -10px;transition:transform .45s var(--ux-spring),opacity .25s}
+.u074.is-closed .u074-pan{transform:scale(.4);opacity:0;pointer-events:none;transition:transform .3s var(--ux-ease),opacity .2s}
+.u074-ph{display:flex;align-items:center;gap:6px;padding:14px 14px 10px}
+.u074-tab{height:32px;padding:0 12px;border:0;border-radius:999px;background:none;font-size:13px;font-weight:750;color:var(--ux-ink-3);transition:background-color .25s,color .25s}
+.u074-tab[aria-selected="true"]{background:var(--ux-ink);color:var(--ux-page)}
+.u074-tab:focus-visible,.u074-all:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+.u074-all{margin-left:auto;border:0;padding:4px 6px;background:none;font-size:12.5px;font-weight:750;color:var(--ux-accent)}
+.u074-all:disabled{color:var(--ux-ink-3);cursor:default}
+.u074-list{position:relative;margin:0;padding:0 8px 10px;list-style:none}
+.u074-it{display:grid;grid-template-rows:1fr;transition:grid-template-rows .45s var(--ux-ease)}
+.u074-it.new{grid-template-rows:0fr}
+.u074-it.hide{display:none}
+.u074-it>div{min-height:0;overflow:hidden}
+.u074-row{position:relative;display:flex;gap:12px;width:100%;padding:11px 26px 11px 10px;border:0;border-radius:14px;background:none;text-align:left;transition:background-color .2s,transform .5s var(--ux-spring),opacity .3s}
+.u074-row:hover{background:var(--ux-surface-2)}
+.u074-row:focus-visible{outline:2px solid var(--ux-accent);outline-offset:-2px}
+.u074-it.new .u074-row{transform:translateY(-30px);opacity:0}
+.u074-av{position:relative;width:38px;height:38px;flex:none;border-radius:50%;background:var(--g)}
+.u074-av em{position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--ux-surface);font-style:normal;font-size:10px}
+.u074-tx{flex:1;min-width:0;font-size:13px;line-height:1.45;color:var(--ux-ink-2)}
+.u074-tx b{color:var(--ux-ink);font-weight:780}
+.u074-tx small{display:block;margin-top:2px;font-size:11.5px;font-weight:650;color:var(--ux-ink-3)}
+.u074-dot{position:absolute;right:10px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--ux-accent);transition:transform .35s var(--ux-spring),opacity .25s}
+.u074-row.read .u074-dot{transform:scale(0);opacity:0}
+.u074-row.read .u074-tx{color:var(--ux-ink-3)}
+
+/* Port adaptation: hàng thật chứa thêm nút Xóa riêng, nên vùng bấm chính là
+   một <button> con bên trong .u074-row (thay vì cả hàng là button như bản gốc),
+   và chấm chưa đọc chuyển thành phần tử tĩnh đứng trước nút Xóa. */
+.lx-thong-bao .u074-hit{flex:1;min-width:0;display:flex;border:0;padding:0;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.lx-thong-bao .u074-hit:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px;border-radius:8px}
+.lx-thong-bao .u074-dot{position:static;margin-top:0;align-self:center;flex:none}

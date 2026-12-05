@@ -1,5 +1,4 @@
 import StockHistoryButton from "@/components/StockHistoryButton";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,12 +12,84 @@ import { RarityBadge } from "@/components/RarityBadge";
 import { ProductListSkeleton } from "@/components/PageSkeletons";
 import { getInventoryEmptyState, INVENTORY_HIDDEN_STATUS, isInventoryHiddenFilter } from "@shared/inventoryHiddenFilter";
 import { formatYen } from "@shared/formatYen";
-import { Search, Package, Warehouse, AlertTriangle, Pencil, Trash2, EyeOff } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Search, Warehouse, AlertTriangle, Pencil, Trash2, EyeOff } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { sortProductsByRecentPurchase } from "@shared/productRecentOrder";
 import { productTypeLabel } from "@shared/productCreateType";
 import { ProductTypeBadge } from "@/components/ProductTypeBadge";
+import "../styles/lucian-kho-hang.css";
+
+
+const INVENTORY_ART_GRADIENTS = [
+  "linear-gradient(140deg,#3D8BFF,#8B6CFF)",
+  "linear-gradient(140deg,#22C3A6,#3D8BFF)",
+  "linear-gradient(140deg,#8B6CFF,#B04FD0)",
+  "linear-gradient(140deg,#34C77B,#119C72)",
+  "linear-gradient(140deg,#FF7A45,#E5484D)",
+  "linear-gradient(140deg,#FFB547,#FF7A45)",
+];
+
+const STAT_DIGITS = "01234567890123456789".split("");
+
+/* Lucian #426 stats card: each digit is a 20-glyph odometer column that rolls
+   one full strip when the card first scrolls into view; hovering a cell rolls
+   that cell again, and the parent remounts the card (key) when a total
+   changes so the new value rolls too. Mirrors the original element's script,
+   driven by React state; the CSS keeps the original 1.3s roll and the
+   reduced-motion clamp. */
+function LucianStats426({ stats }: { stats: { value: string; label: string; danger?: boolean }[] }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [rolled, setRolled] = useState(false);
+  const [resetCell, setResetCell] = useState(-1);
+  const busyRef = useRef(0);
+  const reducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || reducedMotion || !("IntersectionObserver" in window)) { setRolled(true); return; }
+    const io = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { setRolled(true); io.disconnect(); } }, { threshold: 0.5 });
+    io.observe(root);
+    return () => io.disconnect();
+  }, [reducedMotion]);
+
+  const reroll = (index: number) => {
+    if (!rolled || reducedMotion || Date.now() - busyRef.current < 900) return;
+    busyRef.current = Date.now();
+    setResetCell(index);
+    requestAnimationFrame(() => requestAnimationFrame(() => setResetCell(-1)));
+  };
+
+  return (
+    <div ref={rootRef} className="ux u426">
+      <ul className="u426-cd">
+        {stats.map((stat, i) => {
+          let digitIndex = 0;
+          return (
+            <li key={stat.label} className={`u426-c${stat.danger ? " danger" : ""}`} aria-label={`${stat.value} ${stat.label}`} onPointerEnter={() => reroll(i)}>
+              <span className="u426-n" aria-hidden="true">
+                {stat.value.split("").map((ch, ci) => {
+                  if (!/\d/.test(ch)) return <i key={ci}>{ch}</i>;
+                  const digit = Number(ch);
+                  const k = digitIndex++;
+                  const resetting = resetCell === i;
+                  return (
+                    <span key={ci} className="u426-col">
+                      <span style={{ "--d": resetting ? digit : rolled ? digit + 10 : 0, "--k": k, transition: resetting ? "none" : undefined } as CSSProperties}>
+                        {STAT_DIGITS.map((d, di) => <b key={di}>{d}</b>)}
+                      </span>
+                    </span>
+                  );
+                })}
+              </span>
+              <small>{stat.label}</small>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 export default function Inventory() {
   const [search, setSearch] = useState("");
@@ -144,9 +215,9 @@ export default function Inventory() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="lx-kho-hang space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Kho Hàng</h1>
+        <h1 className="page-title-rgb text-2xl font-bold text-foreground">Kho Hàng</h1>
         <p className="text-muted-foreground text-sm mt-1">Quản lý tồn kho sản phẩm</p>
       </div>
 
@@ -161,42 +232,15 @@ export default function Inventory() {
         </div>
       )}
 
-      {/* Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <Card className="bg-card neon-card">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
-              <Package className="h-5 w-5 text-blue-400" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Tổng sản phẩm</p>
-              <p className="text-xl font-bold">{totalItems}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card neon-card">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-green-500/10 flex items-center justify-center">
-              <Warehouse className="h-5 w-5 text-green-400" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Giá trị kho (hàng tốt)</p>
-              <p className="text-xl font-bold">{formatYen(totalValue)}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card neon-card">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-red-500/10 flex items-center justify-center">
-              <AlertTriangle className="h-5 w-5 text-red-400" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Hàng hỏng/rác</p>
-              <p className="text-xl font-bold text-red-400">{totalDamaged}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Summary — Lucian #426 stats card */}
+      <LucianStats426
+        key={`${totalItems}|${totalValue}|${totalDamaged}`}
+        stats={[
+          { value: String(totalItems), label: "Tổng sản phẩm" },
+          { value: formatYen(totalValue), label: "Giá trị kho (hàng tốt)" },
+          { value: String(totalDamaged), label: "Hàng hỏng/rác", danger: totalDamaged > 0 },
+        ]}
+      />
 
       {/* Filters */}
       <div className="flex gap-3 flex-wrap">
@@ -247,69 +291,43 @@ export default function Inventory() {
           <p className="text-sm text-muted-foreground/70 mt-1">{emptyState.description}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div>
           {displayedProducts.map((product: any) => {
             const goodQty = (product.quantity || 0) - (product.damagedQuantity || 0);
             const hasDamaged = (product.damagedQuantity || 0) > 0;
             return (
-              <Card key={product.id} className={`bg-card neon-card hover:border-primary/30 transition-colors ${hasDamaged ? 'border-red-500/30' : ''}`}>
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between mb-2">
+              <div key={product.id} className={`srow${hasDamaged ? " lx-srow-damaged" : ""}`}>
+                <span className="srow-art" style={{ "--g": INVENTORY_ART_GRADIENTS[Math.abs(product.id) % INVENTORY_ART_GRADIENTS.length] } as CSSProperties} aria-hidden="true">{product.image ? <img src={product.image} alt="" loading="lazy" /> : null}</span>
+                <div className="srow-main">
+                  <div className="lx-srow-name">
+                    <b className="min-w-0 flex-1 truncate">{product.name}</b>
+                    {goodQty <= 2 && product.status === 'in_stock' && <span className="sbadge">Sắp hết</span>}
+                    {product.type === "card" && product.cardNumber && <span className="rgb-card-number shrink-0 whitespace-nowrap text-xs font-semibold text-sky-300" title={`Card Number: ${product.cardNumber}`}>#{product.cardNumber}</span>}
+                    {product.type === "card" && <RarityBadge rarity={product.rarity} />}
+                  </div>
+                  <div className="lx-srow-badges">
                     <ProductTypeBadge type={product.type} compact />
-                    <div className="flex gap-1">
-                      {hasDamaged && (
-                        <Badge variant="destructive" className="text-xs">
-                          <AlertTriangle className="h-3 w-3 mr-1" />
-                          {product.damagedQuantity} hỏng
-                        </Badge>
-                      )}
-                      <Badge variant={product.status === 'in_stock' ? 'default' : 'secondary'} className="text-xs">
-                        {product.status === 'in_stock' ? 'Trong kho' : product.status === INVENTORY_HIDDEN_STATUS ? <><EyeOff className="mr-1 h-3 w-3" />Đã bán</> : product.status === 'damaged' ? 'Hỏng' : product.status}
-                      </Badge>
-                    </div>
-                  </div>
-	                  <div className="mt-2 flex min-w-0 items-center gap-2">
-	                    <h3 className="min-w-0 flex-1 truncate font-semibold text-sm">{product.name}</h3>
-	                    {product.type === "card" && product.cardNumber && <span className="rgb-card-number shrink-0 whitespace-nowrap text-xs font-semibold text-sky-300" title={`Card Number: ${product.cardNumber}`}>#{product.cardNumber}</span>}
-	                    {product.type === "card" && <RarityBadge rarity={product.rarity} />}
-	                  </div>
-                  <p className="text-xs text-muted-foreground">{product.series}</p>
-                  
-                  {product.damageNote && (
-                    <p className="text-xs text-red-400 mt-1 italic line-clamp-2">
-                      {product.damageNote}
-                    </p>
-                  )}
-
-                  <div className="mt-3 pt-3 border-t border-border/50 space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Tổng SL:</span>
-                      <StockHistoryButton product={product} />
-                    </div>
                     {hasDamaged && (
-                      <>
-                        <div className="flex justify-between text-xs">
-                          <span className="text-muted-foreground">Hàng tốt:</span>
-                          <span className="font-medium text-green-400">{goodQty}</span>
-                        </div>
-                        <div className="flex justify-between text-xs">
-                          <span className="text-muted-foreground">Hàng hỏng:</span>
-                          <span className="font-medium text-red-400">{product.damagedQuantity}</span>
-                        </div>
-                      </>
+                      <Badge variant="destructive" className="text-xs">
+                        <AlertTriangle className="h-3 w-3 mr-1" />
+                        {product.damagedQuantity} hỏng
+                      </Badge>
                     )}
-	                    <div className="flex justify-between text-xs">
-	                      <span className="text-muted-foreground">Mua:</span>
-	                      <span className="text-right font-medium">{formatYen(Number(product.buyPrice) * (product.quantity || 0))}<span className="ml-1 text-[10px] text-sky-200">({product.quantity} × {formatYen(Number(product.buyPrice))}/{productTypeLabel(product.type)})</span></span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-muted-foreground">Giá TT:</span>
-                      <span className="font-medium">{formatYen(Number(product.marketPrice) * (product.quantity || 1))}</span>
-                    </div>
+                    <Badge variant={product.status === 'in_stock' ? 'default' : 'secondary'} className="text-xs">
+                      {product.status === 'in_stock' ? 'Trong kho' : product.status === INVENTORY_HIDDEN_STATUS ? <><EyeOff className="mr-1 h-3 w-3" />Đã bán</> : product.status === 'damaged' ? 'Hỏng' : product.status}
+                    </Badge>
                   </div>
-
+                  <small>{product.series} · Giá thị trường {formatYen(Number(product.marketPrice || 0))}</small>
+                  {product.damageNote && (
+                    <p className="srow-note">{product.damageNote}</p>
+                  )}
+                  <div className="srow-bar" aria-hidden="true"><i className={goodQty <= 1 ? "crit" : goodQty === 2 ? "low" : undefined} style={{ width: `${goodQty > 0 ? Math.min(100, Math.max(6, goodQty * 10)) : 0}%` }} /></div>
+                  <div className="lx-srow-meta">
+                    <span>Mua: {formatYen(Number(product.buyPrice) * (product.quantity || 0))} <span className="lx-meta-dim">({product.quantity} × {formatYen(Number(product.buyPrice))}/{productTypeLabel(product.type)})</span></span>
+                    {hasDamaged && <span>Hàng tốt: <span className="font-medium text-green-400">{goodQty}</span> · Hàng hỏng: <span className="font-medium text-red-400">{product.damagedQuantity}</span></span>}
+                  </div>
                   {/* Action buttons */}
-                  <div className="mt-3 pt-3 border-t border-border/50 flex gap-2">
+                  <div className="lx-srow-actions">
                     <Button
                       variant="ghost"
                       size="sm"
@@ -340,8 +358,12 @@ export default function Inventory() {
                       </Button>
                     )}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+                <div className="srow-right">
+                  <div className="srow-qty"><StockHistoryButton product={product} /> <small>{productTypeLabel(product.type)}</small></div>
+                  <div className="srow-val">{formatYen(Number(product.marketPrice) * (product.quantity || 1))}</div>
+                </div>
+              </div>
             );
           })}
         </div>

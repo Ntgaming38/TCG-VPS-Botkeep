@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { Ban, BarChart3, CalendarClock, CheckCircle2, CircleAlert, CircleArrowUp, Clock3, ExternalLink, FileSearch, Gift, ImageUp, Link2, Pencil, Plus, QrCode, Radio, RotateCcw, Search, Sparkles, Ticket, ToggleLeft, ToggleRight, Trophy, Trash2, XCircle } from "lucide-react";
@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -31,6 +30,7 @@ import { resolveChyusenDefaultFilter } from "@shared/chyusenDefaultFilter";
 import { ADD_CUSTOM_CHYUSEN_SHOP_VALUE, DEFAULT_CHYUSEN_SHOPS } from "@shared/chyusenShops";
 import { resolveChyusenShopName, type ChyusenShopStats } from "@shared/chyusenResultHistory";
 import { ProductNameSuggestions } from "@/components/ProductNameSuggestions";
+import "../styles/lucian-chyusen.css";
 
 const CHYUSEN_TOAST_DURATION = 8_000;
 const FIRST_CHYUSEN_ERROR_FIELDS = ["productName", "shop", "customShopName", "applicationEnd", "resultDate", "title"] as const;
@@ -124,28 +124,126 @@ async function scanQrFromImageDataUrl(imageDataUrl: string): Promise<ChyusenQrSc
 
 function timeBadge(timeState: string) {
   const labels: Record<string, { label: string; className: string }> = {
-    upcoming: { label: "Sắp mở", className: "border-sky-300 bg-sky-50 text-sky-800" },
-    open: { label: "Đang đăng ký", className: "border-emerald-300 bg-emerald-50 text-emerald-800" },
-    expiring: { label: "Sắp hết hạn", className: "border-amber-300 bg-amber-50 text-amber-900" },
-    expired: { label: "Đã hết hạn", className: "border-red-300 bg-red-50 text-red-800" },
-    waiting_result: { label: "Chờ kết quả", className: "border-blue-300 bg-blue-50 text-blue-800" },
-    result_ready: { label: "Đến ngày công bố", className: "border-violet-300 bg-violet-50 text-violet-800" },
+    upcoming: { label: "Sắp mở", className: "t-blue" },
+    open: { label: "Đang đăng ký", className: "t-mint" },
+    expiring: { label: "Sắp hết hạn", className: "t-warn" },
+    expired: { label: "Đã hết hạn", className: "t-red" },
+    waiting_result: { label: "Chờ kết quả", className: "t-blue" },
+    result_ready: { label: "Đến ngày công bố", className: "t-violet" },
   };
   const value = labels[timeState] || labels.expired;
-  return <Badge variant="outline" className={value.className}>{value.label}</Badge>;
+  return <span className={`bdg ${value.className}`}>{value.label}</span>;
 }
 
 function participationBadge(status: string) {
   const labels: Record<string, { label: string; className: string }> = {
-    not_registered: { label: "Chưa đăng ký", className: "border-slate-300 bg-slate-50 text-slate-700" },
-    registered: { label: "Đã đăng ký", className: "border-emerald-300 bg-emerald-50 text-emerald-800" },
-    cancelled: { label: "Đã hủy", className: "border-slate-400 bg-slate-100 text-slate-700" },
-    won: { label: "Đã trúng", className: "border-red-400 bg-red-500/20 text-red-200" },
-    lost: { label: "Đã trượt", className: "border-zinc-400 bg-zinc-100 text-zinc-800" },
-    not_participating: { label: "Không tham gia", className: "border-slate-300 bg-slate-50 text-slate-600" },
+    not_registered: { label: "Chưa đăng ký", className: "t-grey" },
+    registered: { label: "Đã đăng ký", className: "t-mint" },
+    cancelled: { label: "Đã hủy", className: "t-grey" },
+    won: { label: "Đã trúng", className: "t-gold" },
+    lost: { label: "Đã trượt", className: "t-grey" },
+    not_participating: { label: "Không tham gia", className: "t-grey" },
   };
   const value = labels[status] || labels.not_registered;
-  return <Badge variant="outline" className={value.className}>{value.label}</Badge>;
+  return <span className={`bdg ${value.className}`}>{value.label}</span>;
+}
+
+/* Lucian #039 sliding pill tabs driving the real status filter (replaces the
+   old Select). The pill is positioned from the active tab's measured geometry,
+   as in the original element's script; arrow keys move the selection. The real
+   page has 11 filter values (the demo showed 4), so the bar scrolls
+   horizontally and the active tab is scrolled into view on change. */
+function ChyusenStatusTabs({ value, statusFilterCounts, onChange }: { value: string; statusFilterCounts: Record<string, number>; onChange: (value: string) => void }) {
+  const tabsRef = useRef<Array<HTMLButtonElement | null>>([]);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const firstRunRef = useRef(true);
+  const activeIndex = Math.max(0, CHYUSEN_STATUS_FILTER_OPTIONS.findIndex((option) => option.value === value));
+
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    const bar = barRef.current;
+    const tab = tabsRef.current[activeIndex];
+    if (!pill || !bar || !tab) return;
+    const move = (animate: boolean) => {
+      if (!animate) pill.style.transition = "none";
+      pill.style.setProperty("--x", `${tab.offsetLeft}px`);
+      pill.style.setProperty("--w", `${tab.offsetWidth}px`);
+      if (!animate) { void pill.offsetWidth; pill.style.transition = ""; }
+    };
+    move(!firstRunRef.current);
+    firstRunRef.current = false;
+    bar.scrollTo({ left: Math.max(0, tab.offsetLeft - 12), behavior: "auto" });
+    const onResize = () => move(false);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [activeIndex]);
+
+  const select = (index: number, focus: boolean) => {
+    onChange(CHYUSEN_STATUS_FILTER_OPTIONS[index].value);
+    if (focus) tabsRef.current[index]?.focus();
+  };
+
+  return (
+    <div className="ux u039">
+      <div ref={barRef} className="u039-tabs" role="tablist" aria-label="Lọc trạng thái bốc thăm">
+        <span ref={pillRef} className="u039-pill" aria-hidden="true" />
+        {CHYUSEN_STATUS_FILTER_OPTIONS.map((option, index) => (
+          <button
+            key={option.value}
+            ref={(el) => { tabsRef.current[index] = el; }}
+            className="u039-tab"
+            type="button"
+            role="tab"
+            aria-selected={index === activeIndex}
+            tabIndex={index === activeIndex ? 0 : -1}
+            onClick={() => select(index, false)}
+            onKeyDown={(event) => {
+              const d = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+              if (d) { event.preventDefault(); select((index + d + CHYUSEN_STATUS_FILTER_OPTIONS.length) % CHYUSEN_STATUS_FILTER_OPTIONS.length, true); }
+            }}
+          >
+            {option.label} · {statusFilterCounts[option.value]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* Lucian #440 first-run empty state with the page's real copy. The CTA opens
+   the add dialog (the element's in-place .is-done state is not used). */
+function ChyusenEmptyState({ onAdd }: { onAdd: () => void }) {
+  const burst = [
+    { a: "-60deg", c: "var(--ux-warn)" },
+    { a: "-25deg", c: "var(--ux-mint)" },
+    { a: "10deg", c: "var(--ux-accent-2)" },
+    { a: "45deg", c: "var(--ux-warn)" },
+    { a: "-95deg", c: "var(--ux-accent)" },
+    { a: "80deg", c: "var(--ux-mint)" },
+  ];
+  return (
+    <div className="ux u440">
+      <div className="u440-ill" aria-hidden="true">
+        <svg className="u440-il" viewBox="0 0 160 120">
+          <ellipse className="sh" cx="80" cy="116" rx="50" ry="5" />
+          <path className="sp" d="M138 22l1.8 4.4 4.4 1.8-4.4 1.8-1.8 4.4-1.8-4.4-4.4-1.8 4.4-1.8z" />
+          <path className="sp" d="M20 40l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" />
+          <path className="sp" d="M128 70l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" />
+          <g className="fol">
+            <path className="bk" d="M28 34a8 8 0 0 1 8-8h22a6 6 0 0 1 4.6 2.2l4.6 5.8H124a8 8 0 0 1 8 8v58a8 8 0 0 1-8 8H36a8 8 0 0 1-8-8z" />
+            <g className="doc"><rect className="p" x="50" y="24" width="60" height="58" rx="6" /><rect className="hd" x="57" y="31" width="20" height="5" rx="2.5" /><rect className="ln" x="57" y="42" width="44" height="3.5" rx="1.75" /><rect className="ln" x="57" y="50" width="36" height="3.5" rx="1.75" /></g>
+            <path className="fr" d="M22 56a8 8 0 0 1 8-8h100a8 8 0 0 1 8 8.6l-4.4 44a8 8 0 0 1-8 7.4H34.4a8 8 0 0 1-8-7.4z" />
+            <path className="fh" d="M30 48h100a8 8 0 0 1 8 8.6l-.3 3H22.1l-.1-3.6A8 8 0 0 1 30 48z" />
+          </g>
+        </svg>
+        <span className="u440-burst">{burst.map((dot) => <i key={dot.a} style={{ "--a": dot.a, "--c": dot.c } as CSSProperties} />)}</span>
+      </div>
+      <div className="u440-h"><b>Chưa có chương trình Chyusen</b></div>
+      <p className="u440-sub">Dán link công khai của shop hoặc bài công bố chính thức để bắt đầu.</p>
+      <button type="button" className="u440-go" onClick={onAdd}><Plus aria-hidden="true" /><span>Thêm Chyusen</span></button>
+    </div>
+  );
 }
 
 export default function Chyusen() {
@@ -529,39 +627,37 @@ export default function Chyusen() {
   const openEdit = (entry: any) => { setEditingId(entry.id); setDraft(toChyusenDraft(entry)); setValidationErrors({}); resetAiDraftState(); setShowDialog(true); };
 
   return (
-    <div className="space-y-6">
+    <div className="lx-chyusen space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="flex items-center gap-3"><Ticket className="h-7 w-7 text-red-600" /><h1 className="text-2xl font-bold text-foreground">抽選</h1></div>
+          <div className="flex items-center gap-3"><Ticket className="h-7 w-7 text-red-600" /><h1 className="page-title-rgb text-2xl font-bold text-foreground">抽選</h1></div>
           <p className="mt-1 text-sm text-muted-foreground">Lottery / Chūsen — dán link công khai, kiểm tra thông tin rồi lưu để theo dõi hạn đăng ký.</p>
         </div>
         <Button className="bg-red-600 text-white hover:bg-red-700" onClick={openNew}><Plus className="mr-2 h-4 w-4" /><span className="rgb-action-label">Thêm 抽選</span></Button>
       </div>
 
-      <Card className="border-red-500/70 bg-red-950/70 shadow-[0_0_0_1px_rgba(239,68,68,0.16)]">
-        <CardContent className="flex gap-3 p-4 text-sm text-red-100"><FileSearch className="mt-0.5 h-5 w-5 shrink-0 text-red-400" /><p><strong className="text-red-300">Tự động tối đa, không tự đoán.</strong> Hệ thống chỉ đọc nguồn công khai được hỗ trợ. Thông tin lấy từ link luôn cần bạn kiểm tra và xác nhận trước khi lưu; website yêu cầu đăng nhập hoặc CAPTCHA sẽ không bị vượt qua.</p></CardContent>
-      </Card>
+      <div className="alert-strip"><i aria-hidden="true" /><p><strong>Tự động tối đa, không tự đoán.</strong> Hệ thống chỉ đọc nguồn công khai được hỗ trợ. Thông tin lấy từ link luôn cần bạn kiểm tra và xác nhận trước khi lưu; website yêu cầu đăng nhập hoặc CAPTCHA sẽ không bị vượt qua.</p></div>
 
       {resultAnnouncementToday.length > 0 && (
-        <Card className="border-violet-300 bg-violet-500/10 shadow-[0_0_0_1px_rgba(196,181,253,0.18)]">
-          <CardHeader className="pb-3"><CardTitle className="flex items-center gap-2 text-base text-violet-100"><Trophy className="h-4 w-4 text-yellow-300" />Hôm nay có kết quả Chyusen ({resultAnnouncementToday.length})</CardTitle><CardDescription className="text-violet-200/85">Kiểm tra kết quả từ cửa hàng trước khi đánh dấu Đã trúng hoặc Đã trượt.</CardDescription></CardHeader>
-          <CardContent className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">{resultAnnouncementToday.slice(0, 4).map((entry: any) => <Button key={entry.id} type="button" size="sm" variant="outline" className="w-full min-w-0 max-w-full justify-start border-violet-300/60 text-violet-100 hover:bg-violet-500/20 sm:w-auto" onClick={() => openEdit(entry)}><span className="min-w-0 flex-1 truncate text-left">{entry.title}</span><span className="ml-2 shrink-0 text-violet-200/70">• {displayChyusenShop(entry)}</span></Button>)}</CardContent>
-        </Card>
+        <div className="today-card">
+          <h2>Hôm nay có kết quả Chyusen ({resultAnnouncementToday.length})</h2>
+          <p>Kiểm tra kết quả từ cửa hàng trước khi đánh dấu Đã trúng hoặc Đã trượt.</p>
+          {resultAnnouncementToday.slice(0, 4).map((entry: any) => <button key={entry.id} type="button" className="today-pick w-full min-w-0 max-w-full" onClick={() => openEdit(entry)}><span className="tp-title min-w-0 flex-1 truncate text-left">{entry.title}</span><span className="tp-shop">{displayChyusenShop(entry)}</span></button>)}
+        </div>
       )}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="relative flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm sản phẩm, cửa hàng, series..." className="pl-9" /></div>
-        <Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-full lg:w-[210px]"><SelectValue /></SelectTrigger><SelectContent>
-          {CHYUSEN_STATUS_FILTER_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label} ({statusFilterCounts[option.value]})</SelectItem>)}
-        </SelectContent></Select>
         <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as "deadline" | "resultDate")}><SelectTrigger className="w-full lg:w-[220px]"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="deadline">Sắp theo hạn đăng ký</SelectItem><SelectItem value="resultDate">Công bố gần nhất</SelectItem></SelectContent></Select>
       </div>
 
+      <ChyusenStatusTabs value={filter} statusFilterCounts={statusFilterCounts} onChange={setFilter} />
+
       {isLoading ? <div className="py-16 text-center text-sm text-muted-foreground">Đang tải Chyusen...</div> : filteredEntries.length === 0 ? (
-        <Card className="border-dashed"><CardContent className="py-14 text-center"><Ticket className="mx-auto mb-3 h-12 w-12 text-muted-foreground/30" /><h2 className="font-semibold">Chưa có chương trình Chyusen</h2><p className="mt-1 text-sm text-muted-foreground">Dán link công khai của shop hoặc bài công bố chính thức để bắt đầu.</p><Button variant="outline" className="mt-4" onClick={openNew}>Thêm Chyusen</Button></CardContent></Card>
+        <ChyusenEmptyState onAdd={openNew} />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {filteredEntries.map((entry: any) => {
+        <div key={filter} className="ux grid gap-4 xl:grid-cols-2">
+          {filteredEntries.map((entry: any, index: number) => {
             const deadlineToday = isChyusenDeadlineToday(entry.applicationEnd);
             const resultToday = isChyusenResultAnnouncementToday(entry);
             const waitingForResult = entry.applicationStatus === "registered" && entry.resultStatus !== "won" && entry.resultStatus !== "lost";
@@ -570,25 +666,25 @@ export default function Chyusen() {
             const purchaseDeadlineRemaining = entry.applicationStatus === "won" && entry.pickupEnd ? formatChyusenDaysRemaining(entry.pickupEnd) : null;
             const purchaseDeadlineTone = purchaseDeadlineRemaining ? getChyusenDeadlineTone(entry.pickupEnd) : "normal";
             return (
-            <Card key={entry.id} className={`overflow-hidden ${overdueResultCheck ? "border-red-400/90 shadow-[0_0_22px_rgba(248,113,113,0.25)]" : ""}`}><CardHeader className="space-y-3 pb-3"><div className="flex items-start justify-between gap-3"><div className="min-w-0 flex-1"><div className="flex min-w-0 items-center gap-2"><button type="button" aria-label={`Xem đầy đủ tên sản phẩm: ${entry.title}`} onClick={() => setFullTitleEntry({ id: entry.id, title: entry.title })} className="min-w-0 flex-1 text-left outline-none transition-opacity active:opacity-70 focus-visible:ring-2 focus-visible:ring-primary"><CardTitle className="truncate text-base leading-snug sm:text-lg">{entry.title}</CardTitle></button>{resultToday && <Badge className="shrink-0 gap-1 border border-yellow-200 bg-yellow-400 px-2 py-0.5 text-xs font-bold text-slate-950 shadow-[0_0_18px_rgba(250,204,21,0.7)] motion-safe:animate-pulse"><Trophy className="h-3.5 w-3.5" />Hôm nay</Badge>}{deadlineToday && <Tooltip open={deadlineTooltipId === entry.id || showTodayTooltip} onOpenChange={(open) => setDeadlineTooltipId(open ? entry.id : null)}><TooltipTrigger asChild><button type="button" aria-label="Hạn đăng ký là hôm nay. Chạm để xem chi tiết." aria-expanded={deadlineTooltipId === entry.id || showTodayTooltip} onClick={() => setDeadlineTooltipId((current) => current === entry.id ? null : entry.id)} className="shrink-0 rounded-full text-red-400 outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-red-400"><CircleAlert className="h-5 w-5 animate-pulse" aria-hidden="true" /></button></TooltipTrigger><TooltipContent side="top">Hạn đăng ký là hôm nay. Hãy hoàn tất trước khi hết ngày.</TooltipContent></Tooltip>}</div><CardDescription title={`${displayChyusenShop(entry)} · ${entry.productType} · ${entry.series || "Pokemon"}`} className="mt-1 truncate">{displayChyusenShop(entry)} · {entry.productType} · {entry.series || "Pokemon"}</CardDescription></div><div className="flex shrink-0 flex-col items-end gap-1">{timeBadge(entry.timeState)}{participationBadge(entry.applicationStatus)}</div></div></CardHeader>
-              <CardContent className="space-y-4"><div className="grid grid-cols-2 gap-3 text-sm"><div className="rounded-lg bg-secondary/55 p-3"><p className="text-xs text-muted-foreground">Hết hạn đăng ký</p><p className="mt-1 font-medium">{displayDate(entry.applicationEnd)}</p></div><div className="rounded-lg bg-secondary/55 p-3"><p className="text-xs text-muted-foreground">Công bố kết quả</p><p className="mt-1 font-medium">{displayDate(entry.resultDate)}</p></div></div>
-                {isChyusenRegistrationExpired(entry.applicationEnd) && <div className="flex items-center justify-between gap-2 rounded-lg border border-red-300 bg-red-500/15 px-3 py-2 text-sm font-medium text-red-300"><span className="flex items-center gap-2"><Clock3 className="h-4 w-4" />Hạn đăng ký đã qua. Không thể đăng ký mới.</span><Badge className="shrink-0 border border-red-300 bg-red-500/20 text-red-200 hover:bg-red-500/20">{formatChyusenDaysRemaining(entry.applicationEnd)}</Badge></div>}
-                {!isChyusenRegistrationExpired(entry.applicationEnd) && formatChyusenDaysRemaining(entry.applicationEnd) && <div className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${getChyusenDeadlineTone(entry.applicationEnd) === "urgent" ? "border-red-400/80 bg-red-500/20 text-red-100 shadow-[0_0_18px_rgba(248,113,113,0.26)]" : getChyusenDeadlineTone(entry.applicationEnd) === "warning" ? "border-amber-300/80 bg-amber-500/15 text-amber-100" : "border-sky-300/50 bg-sky-500/10 text-sky-200"}`}><CalendarClock className="h-4 w-4" />{formatChyusenDaysRemaining(entry.applicationEnd)}</div>}
-                {resultCountdown && <div className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold ${resultToday ? "border-yellow-300/80 bg-yellow-400/15 text-yellow-100 shadow-[0_0_18px_rgba(250,204,21,0.25)]" : "border-violet-300/50 bg-violet-500/10 text-violet-100"}`}><Trophy className="h-4 w-4 shrink-0" />{resultCountdown}</div>}
-                {overdueResultCheck && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-300/90 bg-red-500/20 px-3 py-2 text-sm text-red-100 shadow-[0_0_20px_rgba(248,113,113,0.28)]"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0 animate-pulse" /><div><p className="font-semibold">Chưa kiểm tra kết quả</p><p className="mt-0.5 text-xs text-red-100/85">Đã qua ngày công bố. Hãy kiểm tra kết quả từ cửa hàng và cập nhật trạng thái.</p></div></div>}
-                {entry.urgency && entry.applicationStatus !== "registered" && <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"><Clock3 className="h-4 w-4" />{entry.urgency === "deadline_3h" ? "Sắp hết hạn trong 3 giờ" : entry.urgency === "deadline_24h" ? "Sắp hết hạn trong 24 giờ" : "Sắp hết hạn trong 72 giờ"}</div>}
-                {entry.applicationStatus === "won" && entry.pickupEnd && purchaseDeadlineRemaining && <div className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm font-semibold ${purchaseDeadlineTone === "expired" ? "border-red-300/80 bg-red-500/15 text-red-100" : purchaseDeadlineTone === "urgent" ? "border-amber-300/80 bg-amber-500/15 text-amber-100" : purchaseDeadlineTone === "warning" ? "border-yellow-300/70 bg-yellow-500/10 text-yellow-100" : "border-emerald-300/70 bg-emerald-500/15 text-emerald-100"}`}><span className="flex items-center gap-2"><CalendarClock className="h-4 w-4 shrink-0" />Hạn mua hàng</span><div className="flex flex-wrap items-center justify-end gap-2"><Badge className="shrink-0 border border-current/55 bg-black/10 text-current hover:bg-black/15">{displayDate(entry.pickupEnd)}</Badge><Badge className="shrink-0 border border-current/55 bg-black/10 text-current hover:bg-black/15">{purchaseDeadlineRemaining}</Badge></div></div>}
-                <div className="flex flex-wrap gap-2">
-                  {entry.sourceUrl && <Button variant="outline" size="sm" asChild><a href={entry.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-1.5 h-3.5 w-3.5" />Mở website</a></Button>}
-                  {entry.applicationStatus === "not_registered" && <Button variant="outline" size="sm" onClick={() => setParticipation.mutate({ id: entry.id, applicationStatus: "registered" })}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />Đã đăng ký</Button>}
-                  {entry.applicationStatus === "registered" && <Button variant="outline" size="sm" title={entry.resultDate && !isChyusenResultReady(entry.resultDate) ? `Chờ ngày công bố: ${displayDate(entry.resultDate)}` : undefined} disabled={Boolean(entry.resultDate && !isChyusenResultReady(entry.resultDate))} className="border-yellow-400/70 text-yellow-300 hover:bg-yellow-500/15 hover:text-yellow-200 disabled:cursor-not-allowed disabled:opacity-45" onClick={() => setWinConfirmEntry(entry)}><Trophy className="mr-1.5 h-3.5 w-3.5" />{entry.resultDate && !isChyusenResultReady(entry.resultDate) ? "Chờ công bố" : "Đã trúng"}</Button>}
-                  {entry.applicationStatus === "registered" && <Button variant="outline" size="sm" onClick={() => setParticipation.mutate({ id: entry.id, applicationStatus: "lost" })}><XCircle className="mr-1.5 h-3.5 w-3.5" />Đã trượt</Button>}
-                  {entry.applicationStatus === "registered" && <Button variant="outline" size="sm" className="border-red-400/70 text-red-300 hover:bg-red-500/15 hover:text-red-200" onClick={() => setParticipation.mutate({ id: entry.id, applicationStatus: "cancelled" })}><Ban className="mr-1.5 h-3.5 w-3.5" />Hủy lượt</Button>}
-                  {entry.applicationStatus === "won" && !entry.purchaseCreatedAt && <><Button size="sm" className="bg-red-600 text-white hover:bg-red-700" onClick={() => purchaseDraft.mutate({ id: entry.id })}><Gift className="mr-1.5 h-3.5 w-3.5" />Thêm vào Mua Hàng</Button><Button variant="outline" size="sm" className="border-emerald-400/70 text-emerald-300 hover:bg-emerald-500/15 hover:text-emerald-200" disabled={markPurchaseCreated.isPending} onClick={() => setMarkPurchasedEntry(entry)}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />{markPurchaseCreated.isPending ? "Đang hoàn tất..." : "Đã mua hàng"}</Button></>}
-                  {entry.applicationStatus === "won" && !entry.purchaseCreatedAt && <Button variant="outline" size="sm" className="border-amber-400/70 text-amber-300 hover:bg-amber-500/15 hover:text-amber-200" onClick={() => setUndoWinEntry(entry)}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Hoàn tác Đã trúng</Button>}
-                  <Button variant="ghost" size="sm" onClick={() => openEdit(entry)}><Pencil className="mr-1.5 h-3.5 w-3.5" />Sửa</Button><Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleteId(entry.id)}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Xóa</Button>
-                </div></CardContent>
-            </Card>
+            <article key={entry.id} className={`ecard${overdueResultCheck ? " is-overdue" : ""}`} style={{ "--i": index } as CSSProperties}><div className="ecard-top"><div className="min-w-0 flex-1"><div className="flex min-w-0 items-center gap-2"><button type="button" aria-label={`Xem đầy đủ tên sản phẩm: ${entry.title}`} onClick={() => setFullTitleEntry({ id: entry.id, title: entry.title })} className="ecard-title-btn outline-none transition-opacity active:opacity-70 focus-visible:ring-2 focus-visible:ring-primary"><h3 className="truncate">{entry.title}</h3></button>{resultToday && <Badge className="shrink-0 gap-1 border border-yellow-200 bg-yellow-400 px-2 py-0.5 text-xs font-bold text-slate-950 shadow-[0_0_18px_rgba(250,204,21,0.7)] motion-safe:animate-pulse"><Trophy className="h-3.5 w-3.5" />Hôm nay</Badge>}{deadlineToday && <Tooltip open={deadlineTooltipId === entry.id || showTodayTooltip} onOpenChange={(open) => setDeadlineTooltipId(open ? entry.id : null)}><TooltipTrigger asChild><button type="button" aria-label="Hạn đăng ký là hôm nay. Chạm để xem chi tiết." aria-expanded={deadlineTooltipId === entry.id || showTodayTooltip} onClick={() => setDeadlineTooltipId((current) => current === entry.id ? null : entry.id)} className="shrink-0 rounded-full text-red-400 outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-red-400"><CircleAlert className="h-5 w-5 animate-pulse" aria-hidden="true" /></button></TooltipTrigger><TooltipContent side="top">Hạn đăng ký là hôm nay. Hãy hoàn tất trước khi hết ngày.</TooltipContent></Tooltip>}</div><p title={`${displayChyusenShop(entry)} · ${entry.productType} · ${entry.series || "Pokemon"}`} className="mt-1 truncate">{displayChyusenShop(entry)} · {entry.productType} · {entry.series || "Pokemon"}</p></div><div className="badges">{timeBadge(entry.timeState)}{participationBadge(entry.applicationStatus)}</div></div>
+              <div className="edates"><div><span>Hết hạn đăng ký</span><b>{displayDate(entry.applicationEnd)}</b></div><div><span>Công bố kết quả</span><b>{displayDate(entry.resultDate)}</b></div></div>
+                {isChyusenRegistrationExpired(entry.applicationEnd) && <div className="ebanner bn-red"><span className="flex items-center gap-2"><Clock3 className="h-4 w-4" />Hạn đăng ký đã qua. Không thể đăng ký mới.</span><span className="pgrp"><span className="pbadge">{formatChyusenDaysRemaining(entry.applicationEnd)}</span></span></div>}
+                {!isChyusenRegistrationExpired(entry.applicationEnd) && formatChyusenDaysRemaining(entry.applicationEnd) && <div className={`ebanner ${getChyusenDeadlineTone(entry.applicationEnd) === "urgent" ? "bn-red" : getChyusenDeadlineTone(entry.applicationEnd) === "warning" ? "bn-warn" : "bn-blue"}`}><CalendarClock className="h-4 w-4" />{formatChyusenDaysRemaining(entry.applicationEnd)}</div>}
+                {resultCountdown && <div className={`ebanner ${resultToday ? "bn-gold" : "bn-violet"}`}><Trophy className="h-4 w-4 shrink-0" />{resultCountdown}</div>}
+                {overdueResultCheck && <div role="alert" className="ebanner bn-red align-start"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0 animate-pulse" /><div><p className="font-semibold">Chưa kiểm tra kết quả</p><p className="mt-0.5 text-xs opacity-85">Đã qua ngày công bố. Hãy kiểm tra kết quả từ cửa hàng và cập nhật trạng thái.</p></div></div>}
+                {entry.urgency && entry.applicationStatus !== "registered" && <div className="ebanner bn-warn"><Clock3 className="h-4 w-4" />{entry.urgency === "deadline_3h" ? "Sắp hết hạn trong 3 giờ" : entry.urgency === "deadline_24h" ? "Sắp hết hạn trong 24 giờ" : "Sắp hết hạn trong 72 giờ"}</div>}
+                {entry.applicationStatus === "won" && entry.pickupEnd && purchaseDeadlineRemaining && <div className={`ebanner ${purchaseDeadlineTone === "expired" ? "bn-red" : purchaseDeadlineTone === "urgent" ? "bn-warn" : purchaseDeadlineTone === "warning" ? "bn-gold" : "bn-mint"}`}><span className="flex items-center gap-2"><CalendarClock className="h-4 w-4 shrink-0" />Hạn mua hàng</span><span className="pgrp"><span className="pbadge">{displayDate(entry.pickupEnd)}</span><span className="pbadge">{purchaseDeadlineRemaining}</span></span></div>}
+                <div className="eactions">
+                  {entry.sourceUrl && <a className="abtn" href={entry.sourceUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-1.5 h-3.5 w-3.5" />Mở website</a>}
+                  {entry.applicationStatus === "not_registered" && <button type="button" className="abtn" onClick={() => setParticipation.mutate({ id: entry.id, applicationStatus: "registered" })}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />Đã đăng ký</button>}
+                  {entry.applicationStatus === "registered" && <button type="button" className="abtn gold" title={entry.resultDate && !isChyusenResultReady(entry.resultDate) ? `Chờ ngày công bố: ${displayDate(entry.resultDate)}` : undefined} disabled={Boolean(entry.resultDate && !isChyusenResultReady(entry.resultDate))} onClick={() => setWinConfirmEntry(entry)}><Trophy className="mr-1.5 h-3.5 w-3.5" />{entry.resultDate && !isChyusenResultReady(entry.resultDate) ? "Chờ công bố" : "Đã trúng"}</button>}
+                  {entry.applicationStatus === "registered" && <button type="button" className="abtn" onClick={() => setParticipation.mutate({ id: entry.id, applicationStatus: "lost" })}><XCircle className="mr-1.5 h-3.5 w-3.5" />Đã trượt</button>}
+                  {entry.applicationStatus === "registered" && <button type="button" className="abtn lx-danger" onClick={() => setParticipation.mutate({ id: entry.id, applicationStatus: "cancelled" })}><Ban className="mr-1.5 h-3.5 w-3.5" />Hủy lượt</button>}
+                  {entry.applicationStatus === "won" && !entry.purchaseCreatedAt && <><button type="button" className="abtn primary" onClick={() => purchaseDraft.mutate({ id: entry.id })}><Gift className="mr-1.5 h-3.5 w-3.5" />Thêm vào Mua Hàng</button><button type="button" className="abtn mint" disabled={markPurchaseCreated.isPending} onClick={() => setMarkPurchasedEntry(entry)}><CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />{markPurchaseCreated.isPending ? "Đang hoàn tất..." : "Đã mua hàng"}</button></>}
+                  {entry.applicationStatus === "won" && !entry.purchaseCreatedAt && <button type="button" className="abtn warn" onClick={() => setUndoWinEntry(entry)}><RotateCcw className="mr-1.5 h-3.5 w-3.5" />Hoàn tác Đã trúng</button>}
+                  <button type="button" className="abtn" onClick={() => openEdit(entry)}><Pencil className="mr-1.5 h-3.5 w-3.5" />Sửa</button><button type="button" className="abtn lx-danger" onClick={() => setDeleteId(entry.id)}><Trash2 className="mr-1.5 h-3.5 w-3.5" />Xóa</button>
+                </div>
+            </article>
             );
           })}
         </div>

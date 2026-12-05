@@ -1,0 +1,251 @@
+/* Trang Đăng nhập — port hiệu ứng chuyển động của Lucian #403, #039, #406
+   (xem các khối bản quyền bên dưới). #403/#039 giữ giao diện nguyên 100%:
+   không rule nào thêm/bớt/đổi vị trí phần tử hay đổi kích thước khối — chỉ
+   có transform/opacity/màu chạy theo trạng thái thật của trang. Riêng #406
+   là thiết kế lại ô nhập OTP thành 6 ô theo quyết định riêng của chủ app
+   (xem khối #406 bên dưới).
+   Trang luôn tối (keep-dark) nên token ánh xạ thẳng về bảng màu cố định của
+   trang: accent = vàng 400 (màu focus hiện tại), mint = emerald 400 (màu báo
+   thành công hiện tại), nền pill = slate-700 (màu tab đang chọn hiện tại). */
+.login-fx {
+  --ux-ease: cubic-bezier(.2, .8, .2, 1);
+  --ux-spring: cubic-bezier(.34, 1.45, .64, 1);
+  --lfx-accent: #facc15;
+  --lfx-mint: #34d399;
+  --lfx-pill: rgb(51 65 85);
+}
+
+/* Lucian UX/UI Prompt #403 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#403 */
+/* #403 — nhãn nổi: nhãn vẫn nằm nguyên vị trí trong cấu trúc (trên ô nhập),
+   chỉ thêm chuyển động nhấc lên + thu nhỏ đúng recipe của bản gốc
+   (translateY(-10px) scale(.76), .4s spring, màu .2s; focus → accent).
+   Ô nhập của trang thật có nhãn đặt sẵn phía trên nên không dùng cơ chế
+   absolute/ins của bản gốc — đó là phần bố cục, nằm ngoài phạm vi hiệu ứng. */
+.login-fx .lfx-field > label {
+  display: inline-block;
+  transform-origin: left top;
+  transition: transform .4s var(--ux-spring), color .2s;
+}
+.login-fx .lfx-field:focus-within > label,
+.login-fx .lfx-field.is-filled > label {
+  transform: translateY(-10px) scale(.76);
+  color: #e2e8f0;
+}
+.login-fx .lfx-field:focus-within > label {
+  color: var(--lfx-accent);
+}
+
+/* #403 — nút submit co thành vòng xoay khi đang gửi, thành dấu tick khi xong.
+   Giá trị chuyển động giữ nguyên bản gốc: width .55s spring, border-radius
+   .45s ease, background/color .35s, phần tử con opacity .2s + transform .4s
+   spring, vòng xoay .7s linear, nét tick vẽ .4s ease trễ .1s.
+   Nút của trang thật cao 48px nên trạng thái co là hình tròn 3rem (48px). */
+.login-fx .lfx-go {
+  transition: width .55s var(--ux-spring), border-radius .45s var(--ux-ease), background-color .35s, color .35s, transform .4s var(--ux-spring), scale .15s cubic-bezier(.4, 0, .2, 1);
+}
+.login-fx .lfx-go.is-busy,
+.login-fx .lfx-go.is-ok {
+  display: flex;
+  width: 3rem;
+  margin-inline: auto;
+  border-radius: 9999px;
+  cursor: default;
+}
+.login-fx .lfx-go-label {
+  transition: opacity .2s, transform .4s var(--ux-spring);
+}
+.login-fx .lfx-go.is-busy .lfx-go-label,
+.login-fx .lfx-go.is-ok .lfx-go-label {
+  opacity: 0;
+  transform: scale(.8);
+}
+.login-fx .lfx-go-spin,
+.login-fx .lfx-go-check {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  transition: opacity .2s, transform .4s var(--ux-spring);
+}
+.login-fx .lfx-go-spin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0;
+  transform: scale(.5);
+  animation: lfx-spin .7s linear infinite;
+}
+@keyframes lfx-spin {
+  to { rotate: 360deg; }
+}
+.login-fx .lfx-go.is-busy .lfx-go-spin {
+  opacity: 1;
+  transform: none;
+}
+.login-fx .lfx-go-check {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(.5);
+}
+.login-fx .lfx-go-check path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  transition: stroke-dashoffset .4s var(--ux-ease) .1s;
+}
+.login-fx .lfx-go.is-ok {
+  background-color: var(--lfx-mint);
+  color: #0B0C12;
+}
+.login-fx .lfx-go.is-ok .lfx-go-rgb {
+  opacity: 0;
+}
+.login-fx .lfx-go.is-ok .lfx-go-check {
+  opacity: 1;
+  transform: none;
+}
+.login-fx .lfx-go.is-ok .lfx-go-check path {
+  stroke-dashoffset: 0;
+}
+
+/* Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039 */
+/* #039 — viên pill trượt sau tab Đăng nhập / Đăng ký: pill đo theo đúng
+   offsetLeft/offsetWidth của tab đang chọn như bản gốc, trượt bằng
+   transform .5s spring + width .5s spring; chữ tab đổi màu .35s ease.
+   Bán kính và bóng đổ lấy theo đúng nút tab hiện tại của trang (rounded-md +
+   shadow-sm) để hình tĩnh trước/sau giống hệt nhau — chỉ chuyển động là mới. */
+.login-fx .lfx-tabs {
+  position: relative;
+}
+.login-fx .lfx-pill {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: var(--w, 80px);
+  border-radius: 6px;
+  background: var(--lfx-pill);
+  transform: translateX(var(--x, 4px));
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / .1), 0 1px 2px -1px rgb(0 0 0 / .1);
+  transition: transform .5s var(--ux-spring), width .5s var(--ux-spring);
+  pointer-events: none;
+}
+.login-fx .lfx-tab {
+  position: relative;
+  z-index: 1;
+  transition: color .35s var(--ux-ease);
+}
+
+/* Lucian UX/UI Prompt #406 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#406 */
+/* #406 — ô nhập mã 6 ô: mỗi ô 42×54 bo 12px, chữ số nảy pop .45s spring khi
+   hiện, ô đang focus có vòng accent (is-cur của bản gốc: inset 1.5px +
+   0 0 0 4px màu mềm). Giá trị chuyển động giữ nguyên bản gốc; token ánh xạ
+   về bảng màu cố định của trang: nền ô = slate-950/50, viền = slate-700,
+   viền khi đã điền/focus hover = slate-500, accent = vàng 400, mint =
+   emerald 400. Hai thích ứng so với bản gốc: (1) hàng ô dùng cột
+   minmax(0, 42px) để co vừa khe 279px trên màn 375px thay vì tràn 292px
+   (chiều cao 54px và gap 8px giữ nguyên); (2) trạng thái is-cur lái bằng
+   :focus-within thay vì class do script gắn. Khi đủ 6 số, hiệu ứng của
+   vòng trước (sáng vòng mint + pop scale(.97)) áp cho cả nhóm 6 ô.
+   Không port: rung is-shake khi sai mã và gộp ô thành dấu tick is-merge —
+   cả hai gắn với bước tự kiểm mã cứng trong demo; ở app thật mã chỉ được
+   kiểm ở server khi submit và lỗi hiện bằng dòng chữ lỗi sẵn có. */
+.login-fx .lfx-otp-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 42px));
+  gap: 8px;
+  justify-content: center;
+  max-width: 100%;
+}
+.login-fx .lfx-otp-b {
+  position: relative;
+  width: 100%;
+  height: 54px;
+  border-radius: 12px;
+  background: rgb(2 6 23 / .5);
+  box-shadow: inset 0 0 0 1px #334155;
+  transition: box-shadow .2s, background .3s, transform .55s var(--ux-spring), opacity .3s;
+}
+.login-fx .lfx-otp-b:hover {
+  box-shadow: inset 0 0 0 1px #64748b;
+}
+.login-fx .lfx-otp-b.is-fill {
+  box-shadow: inset 0 0 0 1px #64748b;
+}
+.login-fx .lfx-otp-b:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--lfx-accent), 0 0 0 4px color-mix(in srgb, var(--lfx-accent) 18%, transparent);
+}
+.login-fx .lfx-otp-in {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: center;
+  font-size: 22px;
+  color: transparent;
+  caret-color: var(--lfx-accent);
+  outline: none;
+}
+.login-fx .lfx-otp-in:focus-visible {
+  outline: none;
+}
+.login-fx .lfx-otp-g {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  pointer-events: none;
+}
+.login-fx .lfx-otp-g.is-pop {
+  animation: lfx-otp-pop .45s var(--ux-spring);
+}
+@keyframes lfx-otp-pop {
+  from { opacity: 0; transform: translateY(10px) scale(.4); }
+}
+.login-fx .lfx-otp.is-complete .lfx-otp-b {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lfx-mint) 65%, transparent), 0 0 0 4px color-mix(in srgb, var(--lfx-mint) 18%, transparent);
+}
+.login-fx .lfx-otp.is-complete .lfx-otp-row {
+  animation: lfx-pop .45s var(--ux-spring);
+}
+@keyframes lfx-pop {
+  from { transform: scale(.97); }
+}
+
+/* Giảm chuyển động: mọi hiệu ứng về trạng thái cuối ngay lập tức, vòng xoay
+   đứng yên (vẫn còn vòng tròn + aria-busy để báo đang xử lý). */
+@media (prefers-reduced-motion: reduce) {
+  .login-fx .lfx-go,
+  .login-fx .lfx-go-label,
+  .login-fx .lfx-go-spin,
+  .login-fx .lfx-go-check,
+  .login-fx .lfx-go-check path,
+  .login-fx .lfx-field > label,
+  .login-fx .lfx-pill,
+  .login-fx .lfx-otp-b,
+  .login-fx .lfx-otp-g {
+    transition-duration: .01ms;
+    transition-delay: 0s;
+  }
+  .login-fx .lfx-go-spin,
+  .login-fx .lfx-otp-g.is-pop,
+  .login-fx .lfx-otp.is-complete .lfx-otp-row {
+    animation: none;
+  }
+}

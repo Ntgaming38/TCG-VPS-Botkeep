@@ -1,0 +1,175 @@
+/* Lucian UX/UI ports for the Dashboard (Thống kê) page.
+   Tokens: the --ux-* names the Lucian elements read are defined here by pointing
+   them at the app's own theme variables (client/src/index.css), scoped under the
+   page wrapper .lx-thong-ke so nothing leaks to other pages. The .dark copy
+   only overrides the tokens that need theme-specific fixed values (semantic
+   colours and shadows the app variables do not provide). */
+
+/* Lucian UX/UI Prompt #426 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#426 */
+/* Lucian UX/UI Prompt #047 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#047 */
+/* Lucian UX/UI Prompt #097 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#097 */
+
+.lx-thong-ke {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--muted);
+  --ux-surface-3: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--muted-foreground);
+  --ux-ink-3: color-mix(in srgb, var(--muted-foreground) 72%, var(--background));
+  --ux-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --ux-line-2: color-mix(in srgb, var(--foreground) 17%, transparent);
+  --ux-accent: var(--primary);
+  --ux-accent-2: #2f8fe0;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ux-accent-ink: var(--primary-foreground);
+  --ux-mint: #119c72;
+  --ux-warn: #d6731e;
+  --ux-danger: #d93a55;
+  --ux-shadow: rgba(40, 30, 80, 0.14);
+  --ux-shadow-strong: rgba(40, 30, 80, 0.3);
+  --ux-grad: linear-gradient(120deg, #7b61ff, #3d8bff 55%, #1fb89a);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.dark .lx-thong-ke {
+  --ux-accent-2: #7db4ff;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ux-mint: #7ee8c0;
+  --ux-warn: #ffb26b;
+  --ux-danger: #ff7d8c;
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+  --ux-grad: linear-gradient(120deg, #b7a4ff, #7db4ff 55%, #a5f2d3);
+}
+
+/* .ux base rules (from the Lucian tokens file), scoped to this page.
+   The project has its own font, so .ux inherits it. */
+.lx-thong-ke .ux,
+.lx-thong-ke .ux *,
+.lx-thong-ke .ux *::before,
+.lx-thong-ke .ux *::after {
+  box-sizing: border-box;
+}
+.lx-thong-ke .ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.lx-thong-ke .ux :is(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+.lx-thong-ke .ux button {
+  cursor: pointer;
+}
+.lx-thong-ke .ux :focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-thong-ke .ux,
+  .lx-thong-ke .ux *,
+  .lx-thong-ke .ux *::before,
+  .lx-thong-ke .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Page chrome in the Lucian language: section label (from the demo base). */
+.lx-thong-ke .lx-section-label {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ux-ink-3);
+}
+
+/* #426 Stats — CSS as shipped in the approved demo adaptation (full width,
+   26px number rows to fit ¥ values), with two port adaptations:
+   1. The digit-odometer columns are not used on this page. The three money
+      values carry the app's RGB gradient-text classes (.rgb-dashboard-value /
+      .rgb-profit-amount), and digit columns nested inside a
+      background-clip:text element render invisible in Chrome (verified with a
+      standalone test page), so the numbers count up as plain text inside the
+      very same spans instead — same 1.3s reveal, same hover re-run.
+   2. The number font scales down on narrow screens (clamp) so a 7-digit
+      total cannot overflow its third of the strip on a 375px phone.
+   The demo's .u426-c.profit mint rule is also dropped: profit tone comes from
+   the app's own prefix/suffix spans, as before. */
+.u426{position:relative;width:100%;display:grid;place-items:center;color:var(--ux-ink)}
+.u426-cd{display:grid;grid-template-columns:repeat(3,1fr);width:100%;margin:0;padding:20px 6px;border-radius:22px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line),0 1px 2px var(--ux-shadow),0 20px 40px -26px var(--ux-shadow-strong);list-style:none}
+.u426-c{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 6px;cursor:default}
+.u426-c+.u426-c::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:1px;background:var(--ux-line-2)}
+.u426-n{display:flex;align-items:center;justify-content:center;gap:2px;min-height:26px;font-size:clamp(15px,4.8vw,20px);line-height:26px;font-weight:850;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.u426-c small{font-size:11.5px;color:var(--ux-ink-3)}
+.lx-thong-ke .u426-c .lx-cell-label{display:flex;align-items:center;gap:2px}
+.lx-thong-ke .u426-c .lx-cell-label small{font-size:11.5px;color:var(--ux-ink-3)}
+
+/* #047 Period segmented control — CSS kept as shipped in the approved demo
+   adaptation: full width, 4 month segments. The chart line is the real
+   6-month revenue series from the dashboard stats; the segment picks which
+   month the big number, change chip and dot describe. */
+.u047{position:relative;width:100%;height:330px;display:flex;flex-direction:column;padding:16px 16px 0;border-radius:28px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line),0 30px 60px -38px var(--ux-shadow-strong);overflow:hidden}
+.u047-seg{position:relative;display:grid;grid-template-columns:repeat(4,1fr);padding:4px;border-radius:16px;background:var(--ux-surface-2)}
+.u047-knob{position:absolute;top:4px;bottom:4px;left:var(--l,4px);right:var(--r,4px);border-radius:12px;background:var(--ux-surface);box-shadow:0 4px 12px -6px var(--ux-shadow-strong),0 0 0 1px var(--ux-line)}
+.u047-seg.go-r .u047-knob{transition:right .3s var(--ux-ease),left .5s var(--ux-spring) .07s}
+.u047-seg.go-l .u047-knob{transition:left .3s var(--ux-ease),right .5s var(--ux-spring) .07s}
+.u047-opt{position:relative;height:38px;border:0;padding:0;border-radius:12px;background:none;font-size:14px;font-weight:680;color:var(--ux-ink-3);transition:color .3s,transform .3s var(--ux-spring)}
+.u047-opt:hover{color:var(--ux-ink-2)}
+.u047-opt:active{transform:scale(.94)}
+.u047-opt[aria-checked="true"]{color:var(--ux-ink)}
+.u047-opt:focus-visible{outline:2px solid var(--ux-accent);outline-offset:1px}
+.u047-lab{margin:18px 4px 0;font-size:13px;font-weight:650;color:var(--ux-ink-3)}
+.u047-row{display:flex;align-items:center;gap:10px;margin:2px 4px 0}
+.u047-num{font-size:40px;font-weight:800;letter-spacing:-.055em;line-height:1.1;font-variant-numeric:tabular-nums}
+.u047-chg{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px;border-radius:999px;font-size:12.5px;font-weight:750;background:color-mix(in srgb,var(--ux-mint) 15%,transparent);color:var(--ux-mint);font-variant-numeric:tabular-nums;transition:background-color .4s,color .4s}
+.u047-chg.down{background:color-mix(in srgb,var(--ux-danger) 13%,transparent);color:var(--ux-danger)}
+.u047-chg svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .45s var(--ux-spring)}
+.u047-chg.down svg{transform:rotate(180deg)}
+.u047-chart{position:relative;flex:1;margin:8px -16px 0}
+.u047-chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.u047-line{fill:none;stroke:var(--ux-accent);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.u047-grid line{stroke:var(--ux-line);stroke-dasharray:3 5}
+.u047-dot{fill:var(--ux-surface);stroke:var(--ux-accent);stroke-width:3}
+.u047-halo{fill:var(--ux-accent);opacity:.18;transform-box:fill-box;transform-origin:center;animation:u047-p 2s ease-out infinite}
+@keyframes u047-p{0%{transform:scale(.6);opacity:.35}100%{transform:scale(2.2);opacity:0}}
+
+/* #097 Donut that re-splits — CSS kept as shipped in the approved demo
+   (fixed 340px footprint, centred), plus the porting guide's max-width
+   guard for narrow screens. Segment colours stay the element's own. */
+.u097{position:relative;width:340px;max-width:100%;height:430px;display:flex;flex-direction:column;padding:20px 18px 16px;border-radius:30px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line),0 30px 60px -36px var(--ux-shadow-strong);overflow:hidden;margin:0 auto}
+.u097-h small{display:block;font-size:12.5px;font-weight:700;color:var(--ux-ink-3)}
+.u097-h b{display:block;margin-top:2px;font-size:19px;font-weight:850;letter-spacing:-.04em}
+.u097-dn{position:relative;width:216px;height:216px;margin:8px auto 0}
+.u097-dn svg{width:216px;height:216px;overflow:visible;transform:rotate(-90deg)}
+.u097-trk{fill:none;stroke:var(--ux-surface-2);stroke-width:26}
+.u097-sg{fill:none;stroke-width:26;pointer-events:stroke;cursor:pointer;transition:transform .45s var(--ux-spring),stroke-width .45s var(--ux-spring),opacity .25s}
+.u097.has .u097-sg:not(.on){opacity:.38}
+.u097-sg.on{stroke-width:34}
+.u097-c{position:absolute;inset:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.u097-c small{font-size:12px;font-weight:750;color:var(--ux-ink-3)}
+.u097-c b{margin-top:2px;font-size:21px;font-weight:850;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.u097-c span{margin-top:2px;font-size:12px;font-weight:800;color:var(--ux-ink-2);font-variant-numeric:tabular-nums}
+.u097-c.sw>*{animation:u097-sw .32s var(--ux-ease)}
+@keyframes u097-sw{from{opacity:0;transform:translateY(5px)}}
+.u097-lg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+.u097-it{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px;border:0;border-radius:13px;background:var(--ux-surface-2);font-size:12.5px;font-weight:750;color:var(--ux-ink);text-align:left;transition:background-color .2s,opacity .25s,transform .3s var(--ux-spring)}
+.u097-it:hover,.u097-it.on{background:var(--ux-surface-3)}
+.u097-it:active{transform:scale(.96)}
+.u097-it i{width:12px;height:12px;flex:none;border-radius:4px;background:var(--c);box-shadow:inset 0 0 0 2px var(--c);transition:background-color .25s}
+.u097-it span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u097-it small{font-size:11.5px;font-weight:750;color:var(--ux-ink-3);font-variant-numeric:tabular-nums}
+.u097-it[aria-pressed="false"]{opacity:.5}
+.u097-it[aria-pressed="false"] i{background:transparent}
+.u097-it[aria-pressed="false"] span{text-decoration:line-through}
+.u097-it:focus-visible{outline:2px solid var(--ux-accent);outline-offset:1px}

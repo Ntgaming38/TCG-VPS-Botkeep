@@ -689,7 +689,8 @@
 
 :root[data-rgb-effects="enabled"] .rgb-profit-amount,
 :root[data-rgb-effects="enabled"] .rgb-user-name,
-:root[data-rgb-effects="enabled"] .rgb-dashboard-value {
+:root[data-rgb-effects="enabled"] .rgb-dashboard-value,
+:root[data-rgb-effects="enabled"] .page-title-rgb {
   display: inline-block;
   background-image: var(--tcg-rgb-gradient, linear-gradient(90deg, #ffcb05, #fb7185, #a855f7, #38bdf8, #22c55e, #ffcb05));
   background-size: 240% 100%;
@@ -736,7 +737,8 @@
 
   :root[data-rgb-effects="enabled"] .rgb-profit-amount,
   :root[data-rgb-effects="enabled"] .rgb-user-name,
-  :root[data-rgb-effects="enabled"] .rgb-dashboard-value {
+  :root[data-rgb-effects="enabled"] .rgb-dashboard-value,
+  :root[data-rgb-effects="enabled"] .page-title-rgb {
     animation: none;
     background-position: 50% 50%;
   }

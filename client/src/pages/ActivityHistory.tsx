@@ -1,8 +1,9 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { trpc } from "@/lib/trpc";
+import "../styles/lucian-lich-su.css";
 import {
   Activity,
   ArchiveRestore,
@@ -22,7 +23,7 @@ import {
   Trash2,
   TrendingUp,
 } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Link } from "wouter";
 
 type HistoryFilter = "all" | "auto_sync" | "product" | "purchase" | "sale" | "shop" | "chyusen";
@@ -58,6 +59,20 @@ export function getActivityTone(action: string, entityType: string | null) {
   if (action === "product_damaged") return { label: "Hàng hỏng", icon: ArchiveRestore, badgeClass: "border-amber-400/30 bg-amber-400/10 text-amber-300", buttonClass: "border-amber-400 bg-amber-400 text-black hover:bg-amber-300", accentClass: "border-amber-400/50", fieldClass: "bg-amber-500/10 text-amber-200", valueClass: "bg-amber-500/5 text-amber-100" };
   if (action.includes("synced")) return { label: "Đã đồng bộ", icon: TrendingUp, badgeClass: "border-violet-400/30 bg-violet-400/10 text-violet-300", buttonClass: "border-violet-400 bg-violet-400 text-black hover:bg-violet-300", accentClass: "border-violet-400/50", fieldClass: "bg-violet-500/10 text-violet-200", valueClass: "bg-violet-500/5 text-violet-100" };
   return { label: "Hoạt động", icon: Activity, badgeClass: "border-primary/30 bg-primary/10 text-primary", buttonClass: "border-primary bg-primary text-black hover:bg-primary/80", accentClass: "border-primary/50", fieldClass: "bg-primary/10 text-primary", valueClass: "bg-primary/5 text-foreground" };
+}
+
+/* Màu chấm timeline của phần tử #271, ánh xạ theo đúng các nhánh của getActivityTone. */
+function getActivityDotColor(action: string, entityType: string | null) {
+  if (action === "chyusen_restored") return "#22d3ee";
+  if (action === "chyusen_purchase_linked") return "#34d399";
+  if (action.endsWith("_deleted")) return "#fb7185";
+  if (action.endsWith("_updated") || action === "market_price_updated" || action === "snkrdunk_url_updated") return "#fb923c";
+  if (entityType === "purchase") return "#34d399";
+  if (entityType === "sale") return "#facc15";
+  if (action.endsWith("_created")) return "#34d399";
+  if (action === "product_damaged") return "#fbbf24";
+  if (action.includes("synced")) return "#a78bfa";
+  return "var(--primary)";
 }
 
 export function isAutoSyncActivity(action: string) {
@@ -152,13 +167,34 @@ export default function ActivityHistory() {
   const updates = visibleActivities.filter((item) => item.action.endsWith("_updated") || item.action === "market_price_updated" || item.action === "snkrdunk_url_updated").length;
   const deletions = visibleActivities.filter((item) => item.action.endsWith("_deleted")).length;
 
+  const chipRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [pill, setPill] = useState<{ x: number; w: number }>({ x: 0, w: 0 });
+  useLayoutEffect(() => {
+    const updatePill = () => {
+      const index = filters.findIndex((filter) => filter.value === activeFilter);
+      const chip = chipRefs.current[index];
+      if (chip) setPill({ x: chip.offsetLeft - 3, w: chip.offsetWidth });
+    };
+    updatePill();
+    window.addEventListener("resize", updatePill);
+    return () => window.removeEventListener("resize", updatePill);
+  }, [activeFilter]);
+  const handleChipKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const next = (index + step + filters.length) % filters.length;
+    setActiveFilter(filters[next].value);
+    chipRefs.current[next]?.focus();
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="lx-lich-su space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
             <ClipboardList className="h-6 w-6 text-primary" />
-            <h1 className="text-2xl font-bold text-foreground">Lịch Sử Hoạt Động</h1>
+            <h1 className="page-title-rgb text-2xl font-bold text-foreground">Lịch Sử Hoạt Động</h1>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Theo dõi các thao tác thêm, sửa, xóa và cập nhật dữ liệu trong tài khoản của bạn.</p>
         </div>
@@ -173,22 +209,24 @@ export default function ActivityHistory() {
         <Card className="bg-card neon-card"><CardContent className="flex items-center gap-3 p-4"><div className="rounded-lg bg-rose-500/10 p-2"><Trash2 className="h-4 w-4 text-rose-300" /></div><div><p className="text-xs text-muted-foreground">Đã xóa</p><p className="text-xl font-bold">{deletions}</p></div></CardContent></Card>
       </div>
 
-      <Card className="bg-card neon-card">
-        <CardHeader className="gap-4 pb-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-base font-semibold">Nhật ký sử dụng</CardTitle>
-          <div className="relative w-full sm:w-72">
+      {/* Lucian UX/UI Prompt #271 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#271 */}
+      <div className="ux u271">
+        <div className="u271-hd">
+          <h3>Nhật ký sử dụng</h3>
+          <div className="relative mt-3 w-full sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo nội dung..." className="pl-9" />
           </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2" aria-label="Lọc lịch sử theo nhóm dữ liệu">
-            {filters.map((filter) => (
-              <Button key={filter.value} size="sm" variant={activeFilter === filter.value ? "default" : "outline"} onClick={() => setActiveFilter(filter.value)}>
-                {filter.label}
-              </Button>
+          <div className="u271-cs" role="radiogroup" aria-label="Lọc lịch sử theo nhóm dữ liệu">
+            <span className="u271-pl" aria-hidden="true" style={{ width: pill.w || undefined, transform: `translateX(${pill.x}px)` }} />
+            {filters.map((filter, index) => (
+              <button key={filter.value} type="button" role="radio" aria-checked={activeFilter === filter.value} tabIndex={activeFilter === filter.value ? 0 : -1} ref={(el) => { chipRefs.current[index] = el; }} className={`u271-ch ${activeFilter === filter.value ? "is-on" : ""}`} onClick={() => setActiveFilter(filter.value)} onKeyDown={(event) => handleChipKeyDown(event, index)}>
+                <span>{filter.label}</span>
+              </button>
             ))}
           </div>
+        </div>
+        <div className="u271-sc">
 
           {isLoading ? (
             <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Đang tải lịch sử...</div>
@@ -198,24 +236,30 @@ export default function ActivityHistory() {
             <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center"><div className="rounded-full bg-secondary/60 p-3"><CheckCircle2 className="h-5 w-5 text-muted-foreground" /></div><div><p className="text-sm font-medium">Chưa có hoạt động phù hợp</p><p className="mt-1 text-xs text-muted-foreground">Các thao tác thêm, sửa, xóa và cập nhật sẽ được lưu tại đây.</p></div></div>
           ) : (
             <>
-              <div className="divide-y divide-border/60 rounded-xl border border-border/60 bg-secondary/10">
-              {visibleActivities.map((item) => {
+              <div className="u271-tl">
+              {visibleActivities.map((item, index) => {
                 const tone = getActivityTone(item.action, item.entityType);
                 const ActionIcon = tone.icon;
-                const EntityIcon = getEntityIcon(item.entityType);
                 const changes = getChangedFields(item.oldValue, item.newValue);
                 const isExpanded = expandedActivityId === item.id;
                 const syncDetails = getSyncActivityDetails(item.action, item.newValue);
                 return (
-                  <div key={item.id} className="transition-colors hover:bg-secondary/40">
-                    <div className="flex items-start gap-3 px-4 py-3.5">
-                      <div className="mt-0.5 rounded-lg bg-background p-2 shadow-sm"><EntityIcon className="h-4 w-4 text-primary" /></div>
-                      <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-x-2 gap-y-1"><p className="min-w-0 text-sm font-medium leading-5 text-foreground">{item.description || "Hoạt động trong hệ thống"}</p><Badge variant="outline" className={`inline-flex shrink-0 items-center gap-1 ${tone.buttonClass}`}><ActionIcon className="h-3 w-3" />{tone.label}</Badge>{syncDetails.syncMode && <Badge variant="outline" className={syncDetails.syncMode === "auto" ? "border-violet-400/40 bg-violet-500/15 text-violet-200" : "border-sky-400/40 bg-sky-500/15 text-sky-200"}>{syncDetails.syncMode === "auto" ? "Tự động" : "Thủ công"}</Badge>}</div>{syncDetails.summary && <p className="mt-1 text-xs text-muted-foreground">Thành công {syncDetails.summary.syncedCount}/{syncDetails.summary.totalCount} · Lỗi {syncDetails.summary.failedCount}</p>}<p className="mt-1 text-xs text-muted-foreground">{formatActivityTime(item.createdAt)}</p></div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        {syncDetails.isShopSnkr && item.entityType === "snkr_shop_item" && item.entityId && <Link href={`/shop-snkr/${item.entityId}`} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-primary transition-colors hover:bg-primary/10 hover:text-primary"><span className="hidden md:inline">Mở</span><ExternalLink className="h-3.5 w-3.5" /></Link>}
-                        {changes.length > 0 && <Button variant="ghost" size="sm" onClick={() => setExpandedActivityId(isExpanded ? null : item.id)} className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"><span className="hidden md:inline">Chi tiết</span>{isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</Button>}
-                      </div>
-                    </div>
+                  <div key={item.id} className="u271-en">
+                    <div>
+                      <div className="u271-in" style={{ "--c": getActivityDotColor(item.action, item.entityType) } as CSSProperties}>
+                        <span className={`u271-dt ${index === 0 ? "is-new" : ""}`} />
+                        <div className="u271-mt">
+                          <b>{formatActivityTime(item.createdAt)}</b>
+                          <span className="u271-tg">{tone.label}</span>
+                          {syncDetails.syncMode && <span className="u271-tg" style={{ "--c": syncDetails.syncMode === "auto" ? "#a78bfa" : "#38bdf8" } as CSSProperties}>{syncDetails.syncMode === "auto" ? "Tự động" : "Thủ công"}</span>}
+                          {index === 0 && <span className="u271-nw">Mới</span>}
+                        </div>
+                        <h4>{item.description || "Hoạt động trong hệ thống"}</h4>
+                        {syncDetails.summary && <p>Thành công {syncDetails.summary.syncedCount}/{syncDetails.summary.totalCount} · Lỗi {syncDetails.summary.failedCount}</p>}
+                        <div className="mt-2 flex items-center gap-2">
+                          {syncDetails.isShopSnkr && item.entityType === "snkr_shop_item" && item.entityId && <Link href={`/shop-snkr/${item.entityId}`} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-primary transition-colors hover:bg-primary/10 hover:text-primary"><span className="hidden md:inline">Mở</span><ExternalLink className="h-3.5 w-3.5" /></Link>}
+                          {changes.length > 0 && <Button variant="ghost" size="sm" onClick={() => setExpandedActivityId(isExpanded ? null : item.id)} className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"><span className="hidden md:inline">Chi tiết</span>{isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}</Button>}
+                        </div>
                     {isExpanded && changes.length > 0 && (
                       <div className={`mx-4 mb-4 overflow-hidden rounded-lg border-l-4 border border-border/60 bg-background/60 ${tone.accentClass}`}>
                         <div className="flex items-center justify-between border-b border-border/60 bg-secondary/30 px-3 py-2"><span className="text-xs font-medium text-muted-foreground">Các trường đã thay đổi</span><Badge variant="outline" className={`h-6 gap-1 text-[11px] ${tone.badgeClass}`}><ActionIcon className="h-3 w-3" />{tone.label}</Badge></div>
@@ -225,6 +269,8 @@ export default function ActivityHistory() {
                         </div>
                       </div>
                     )}
+                      </div>
+                    </div>
                   </div>
                 );
               })}
@@ -239,8 +285,8 @@ export default function ActivityHistory() {
               )}
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

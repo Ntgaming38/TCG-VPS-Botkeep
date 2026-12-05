@@ -1,5 +1,5 @@
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import "../styles/lucian-mua-hang.css";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -7,8 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { Plus, Search, ShoppingCart, Calendar, ArrowUpDown, ArrowUp, ArrowDown, Pencil, Pin, Trash2, CheckCircle2, AlertTriangle } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Plus, Search, ShoppingCart, Calendar, Pencil, Pin, Trash2, CheckCircle2, AlertTriangle } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { CHYUSEN_PURCHASE_DRAFT_STORAGE_KEY, parseChyusenPurchaseDraft, shouldMarkChyusenPurchaseAfterCreate } from "@shared/chyusenPurchaseDraft";
 import { formatYen } from "@shared/formatYen";
@@ -17,6 +17,8 @@ import { ProductTypeBadge } from "@/components/ProductTypeBadge";
 import { ProductNameSuggestions } from "@/components/ProductNameSuggestions";
 
 const DEFAULT_SHOPS = ["Geo", "Joshin", "Fruichi", "COMG!", "Toysrus", "Lawson", "Seven Eleven", "Family Mart", "Pokémon Center"];
+// Row tile gradients from Lucian #317 (cycled by row index, as in the element).
+const ROW_GRADIENTS: ReadonlyArray<readonly [string, string]> = [["#FFA8A8", "#FFD43B"], ["#A5D8FF", "#B197FC"], ["#96F2D7", "#4DABF7"], ["#FFC078", "#F783AC"], ["#C0EB75", "#38D9A9"], ["#D0BFFF", "#74C0FC"]];
 const ADD_PURCHASE_SHOP_VALUE = "__add_purchase_shop";
 
 type SortField = "date" | "price" | "name";
@@ -162,6 +164,62 @@ export default function Purchases() {
     document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: "center" });
   }, [sortedPurchases]);
 
+  // Lucian #317 flying rows: when a sort change reorders the same set of rows,
+  // FLIP each row from its previous position with the element's own motion
+  // (.6s cubic-bezier(.3,1.1,.4,1) via the .u317-r transition), lift rows that
+  // moved up (.up), recede rows that moved down (.dn) and flash the ▲/▼ delta
+  // marker for 1300ms — the element's script behaviour, driven by React state.
+  const rowRefs = useRef(new Map<number, HTMLLIElement>());
+  const rowTopsRef = useRef(new Map<number, number>());
+  const prevOrderRef = useRef<number[]>([]);
+  const flipCleanupRef = useRef<{ raf: number; timer: number } | null>(null);
+  useLayoutEffect(() => {
+    const ids = sortedPurchases.map((p: any) => p.id as number);
+    const prevOrder = prevOrderRef.current;
+    const sameSet = prevOrder.length === ids.length && prevOrder.every((id) => ids.includes(id));
+    const orderChanged = sameSet && prevOrder.some((id, i) => id !== ids[i]);
+    const newTops = new Map<number, number>();
+    rowRefs.current.forEach((el, id) => { if (ids.includes(id)) newTops.set(id, el.getBoundingClientRect().top); });
+    if (orderChanged) {
+      const moved: HTMLLIElement[] = [];
+      ids.forEach((id, pos) => {
+        const el = rowRefs.current.get(id);
+        if (!el) return;
+        const oldTop = rowTopsRef.current.get(id);
+        const newTop = newTops.get(id);
+        const d = prevOrder.indexOf(id) - pos;
+        el.classList.toggle("up", d > 0);
+        el.classList.toggle("dn", d < 0);
+        const em = el.querySelector("em");
+        if (em) {
+          em.textContent = d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "";
+          (em as HTMLElement).style.color = d > 0 ? "var(--ux-mint)" : "var(--ux-danger)";
+          em.classList.toggle("show", d !== 0);
+        }
+        if (oldTop !== undefined && newTop !== undefined && oldTop !== newTop) {
+          el.style.transition = "none";
+          el.style.transform = `translateY(${oldTop - newTop}px)`;
+          moved.push(el);
+        }
+      });
+      if (moved.length) {
+        if (flipCleanupRef.current) { cancelAnimationFrame(flipCleanupRef.current.raf); clearTimeout(flipCleanupRef.current.timer); }
+        const raf = requestAnimationFrame(() => {
+          moved.forEach((el) => { el.style.transition = ""; el.style.transform = ""; });
+        });
+        const timer = window.setTimeout(() => {
+          rowRefs.current.forEach((el) => { el.classList.remove("up", "dn"); el.querySelector("em")?.classList.remove("show"); });
+        }, 1300);
+        flipCleanupRef.current = { raf, timer };
+      }
+    }
+    rowTopsRef.current = newTops;
+    prevOrderRef.current = ids;
+  }, [sortedPurchases]);
+  useEffect(() => () => {
+    if (flipCleanupRef.current) { cancelAnimationFrame(flipCleanupRef.current.raf); clearTimeout(flipCleanupRef.current.timer); }
+  }, []);
+
 
   const purchaseShopOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -203,13 +261,6 @@ export default function Purchases() {
     }
   };
 
-  const SortIcon = ({ field }: { field: SortField }) => {
-    if (sortField !== field) return <ArrowUpDown className="h-3.5 w-3.5 opacity-50" />;
-    return sortDirection === "asc"
-      ? <ArrowUp className="h-3.5 w-3.5 text-primary" />
-      : <ArrowDown className="h-3.5 w-3.5 text-primary" />;
-  };
-
   const handleEditClick = (purchase: any) => {
     setSelectedPurchase(purchase);
     setEditForm({
@@ -243,10 +294,10 @@ export default function Purchases() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="lx-mua-hang space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Mua Hàng</h1>
+          <h1 className="page-title-rgb text-2xl font-bold text-foreground">Mua Hàng</h1>
           <p className="text-muted-foreground text-sm mt-1">Quản lý lịch sử mua hàng</p>
         </div>
         <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
@@ -347,27 +398,13 @@ export default function Purchases() {
         <AlertDialog open={deleteSavedShopId !== null} onOpenChange={(open) => !open && setDeleteSavedShopId(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Xóa cửa hàng tự thêm?</AlertDialogTitle><AlertDialogDescription>Cửa hàng sẽ bị bỏ khỏi gợi ý. Lịch sử mua hàng cũ không bị thay đổi.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Hủy</AlertDialogCancel><AlertDialogAction className="bg-red-600 hover:bg-red-700" disabled={deleteSavedPurchaseShop.isPending} onClick={() => deleteSavedShopId && deleteSavedPurchaseShop.mutate({ id: deleteSavedShopId })}>Xóa cửa hàng</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
       </div>
 
-      {/* Search + Sort */}
-      <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Tìm kiếm giao dịch..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground mr-1">Sắp xếp:</span>
-          <Button variant={sortField === "date" ? "secondary" : "ghost"} size="sm" className="h-8 px-2.5 text-xs gap-1" onClick={() => toggleSort("date")}>
-            Ngày <SortIcon field="date" />
-          </Button>
-          <Button variant={sortField === "price" ? "secondary" : "ghost"} size="sm" className="h-8 px-2.5 text-xs gap-1" onClick={() => toggleSort("price")}>
-            Giá <SortIcon field="price" />
-          </Button>
-          <Button variant={sortField === "name" ? "secondary" : "ghost"} size="sm" className="h-8 px-2.5 text-xs gap-1" onClick={() => toggleSort("name")}>
-            Tên <SortIcon field="name" />
-          </Button>
-        </div>
+      {/* Search */}
+      <div className="relative max-w-md">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input placeholder="Tìm kiếm giao dịch..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10" />
       </div>
 
-      {/* Purchase List */}
+      {/* Purchase List — Lucian #317: sort bar + flying rows */}
       {sortedPurchases.length === 0 ? (
         <div className="text-center py-16">
           <ShoppingCart className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
@@ -376,68 +413,83 @@ export default function Purchases() {
         </div>
       ) : (
         <div className="space-y-3">
-          {sortedPurchases.map((purchase: any) => (
-            <Card key={purchase.id} id={`order-${purchase.id}`} className="bg-card neon-card target:ring-2 target:ring-primary">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                      <ShoppingCart className="h-5 w-5 text-blue-400" />
-                    </div>
-                    <div>
-                      <p className="flex flex-wrap items-center gap-1.5 font-medium text-sm"><span>{purchase.productName || 'Sản phẩm'}</span>{purchase.productType && <ProductTypeBadge type={purchase.productType} compact />}</p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-2">
+          {/* Lucian UX/UI Prompt #317 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#317 */}
+          <div className="ux u317">
+            <div className="u317-ss" role="group" aria-label="Sắp xếp theo">
+              {([["date", "Ngày"], ["price", "Giá"], ["name", "Tên"]] as const).map(([field, label]) => (
+                <button
+                  key={field}
+                  type="button"
+                  className={`u317-s${sortField === field && sortDirection === "desc" ? " desc" : ""}`}
+                  aria-pressed={sortField === field}
+                  onClick={() => toggleSort(field)}
+                >
+                  {label}
+                  <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 8V2M2 5l3-3 3 3" /></svg>
+                </button>
+              ))}
+            </div>
+            <ul className="u317-ls" aria-live="polite">
+              {sortedPurchases.map((purchase: any, index: number) => (
+                <li
+                  key={purchase.id}
+                  id={`order-${purchase.id}`}
+                  ref={(el) => { if (el) rowRefs.current.set(purchase.id, el); else rowRefs.current.delete(purchase.id); }}
+                  className="u317-r target:ring-2 target:ring-primary"
+                >
+                  <div className="lx-rrow">
+                    <i aria-hidden="true" style={{ "--a": ROW_GRADIENTS[index % ROW_GRADIENTS.length][0], "--b": ROW_GRADIENTS[index % ROW_GRADIENTS.length][1] } as CSSProperties} />
+                    <b>
+                      <span className="nm"><span>{purchase.productName || 'Sản phẩm'}</span>{purchase.productType && <ProductTypeBadge type={purchase.productType} compact />}</span>
+                      <small>
                         <Calendar className="h-3 w-3" />
                         {new Date(purchase.purchaseDate).toLocaleDateString('vi-VN')}
                         <span>•</span>
                         {purchase.shop}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <p className="font-bold text-sm">{formatYen(Number(purchase.totalPrice))}</p>
-                      <p className="text-xs text-muted-foreground">{purchase.quantity} x {formatYen(Number(purchase.price))}</p>
-                    </div>
-                    <div className="flex items-center gap-1">
+                      </small>
+                    </b>
+                    <span className="lx-rp">
+                      <span className={`p${sortField === "price" ? " k" : ""}`}>{formatYen(Number(purchase.totalPrice))}</span>
+                      <small>{purchase.quantity} x {formatYen(Number(purchase.price))}</small>
+                    </span>
+                    <span className="lx-ract">
                       <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-blue-400" onClick={() => handleEditClick(purchase)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
                       <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-red-400" onClick={() => handleDeleteClick(purchase)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
-                    </div>
+                    </span>
+                    <em aria-hidden="true" />
                   </div>
-                </div>
-                {purchase.note && (
-                  <p className="text-xs text-muted-foreground mt-2 pl-13 italic">📝 {purchase.note}</p>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+                  {purchase.note && (
+                    <p className="lx-note">📝 {purchase.note}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
 
           {/* Total Summary */}
-          <Card className="bg-card border-primary/30 border-2">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <ShoppingCart className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-sm text-primary">Tổng kết</p>
-                    <p className="text-xs text-muted-foreground">
-                      {totals.count} giao dịch • {totals.totalQuantity} sản phẩm
-                    </p>
-                  </div>
+          <div className="lx-sumcard">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                  <ShoppingCart className="h-5 w-5 text-primary" />
                 </div>
-                <div className="text-right">
-                  <p className="font-bold text-lg text-primary">{formatYen(totals.totalAmount)}</p>
-                  <p className="text-xs text-muted-foreground">Tổng tiền mua</p>
+                <div>
+                  <p className="font-semibold text-sm text-primary">Tổng kết</p>
+                  <p className="text-xs text-muted-foreground">
+                    {totals.count} giao dịch • {totals.totalQuantity} sản phẩm
+                  </p>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+              <div className="text-right">
+                <p className="font-bold text-lg text-primary">{formatYen(totals.totalAmount)}</p>
+                <p className="text-xs text-muted-foreground">Tổng tiền mua</p>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

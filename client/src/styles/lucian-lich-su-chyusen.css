@@ -1,0 +1,184 @@
+/* Lucian UX/UI ports for the Chyusen History (Lịch sử bốc thăm) page.
+   Tokens: the --ux-* names the Lucian elements read are defined here by pointing
+   them at the app's own theme variables (client/src/index.css), scoped under the
+   page wrapper .lx-lich-su-chyusen so nothing leaks to other pages. The .dark
+   copy only overrides the tokens that need theme-specific fixed values
+   (semantic colours and shadows the app variables do not provide). */
+
+/* Lucian UX/UI Prompt #271 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#271 */
+/* Lucian UX/UI Prompt #440 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#440 */
+
+.lx-lich-su-chyusen {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--muted);
+  --ux-surface-3: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--muted-foreground);
+  --ux-ink-3: color-mix(in srgb, var(--muted-foreground) 72%, var(--background));
+  --ux-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --ux-line-2: color-mix(in srgb, var(--foreground) 17%, transparent);
+  --ux-accent: var(--primary);
+  --ux-accent-2: #2f8fe0;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ux-accent-ink: var(--primary-foreground);
+  --ux-mint: #119c72;
+  --ux-warn: #d6731e;
+  --ux-danger: #d93a55;
+  --ux-shadow: rgba(40, 30, 80, 0.14);
+  --ux-shadow-strong: rgba(40, 30, 80, 0.3);
+  --ux-grad: linear-gradient(120deg, #7b61ff, #3d8bff 55%, #1fb89a);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.dark .lx-lich-su-chyusen {
+  --ux-accent-2: #7db4ff;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ux-mint: #7ee8c0;
+  --ux-warn: #ffb26b;
+  --ux-danger: #ff7d8c;
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+  --ux-grad: linear-gradient(120deg, #b7a4ff, #7db4ff 55%, #a5f2d3);
+}
+
+/* .ux base rules (from the Lucian tokens file), scoped to this page.
+   The project has its own font, so .ux inherits it. */
+.lx-lich-su-chyusen .ux,
+.lx-lich-su-chyusen .ux *,
+.lx-lich-su-chyusen .ux *::before,
+.lx-lich-su-chyusen .ux *::after {
+  box-sizing: border-box;
+}
+.lx-lich-su-chyusen .ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.lx-lich-su-chyusen .ux :is(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+.lx-lich-su-chyusen .ux button {
+  cursor: pointer;
+}
+.lx-lich-su-chyusen .ux :focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-lich-su-chyusen .ux,
+  .lx-lich-su-chyusen .ux *,
+  .lx-lich-su-chyusen .ux *::before,
+  .lx-lich-su-chyusen .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Stats row (custom, lucian style — as in the approved demo) */
+.lx-lich-su-chyusen .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px }
+.lx-lich-su-chyusen .stat { background: var(--ux-surface); border-radius: 16px; box-shadow: 0 0 0 1px var(--ux-line); padding: 11px 12px }
+.lx-lich-su-chyusen .stat span { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ux-ink-3) }
+.lx-lich-su-chyusen .stat b { display: block; margin-top: 3px; font-size: 23px; font-weight: 850; letter-spacing: -0.03em; font-variant-numeric: tabular-nums }
+.lx-lich-su-chyusen .stat.wide { grid-column: span 2 }
+.lx-lich-su-chyusen .stat .gold { color: #a97e06 }
+.dark .lx-lich-su-chyusen .stat .gold { color: #e9c46a }
+.lx-lich-su-chyusen .stat .mint { color: var(--ux-mint) }
+.lx-lich-su-chyusen .stat .red { color: var(--ux-danger) }
+.lx-lich-su-chyusen .stat-note { margin: 4px 0 0; font-size: 11px; color: var(--ux-ink-3); font-weight: 600 }
+
+/* Action pill buttons inside timeline entries (custom, lucian tokens) */
+.lx-lich-su-chyusen .abtn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ux-line-2); background: var(--ux-surface); color: var(--ux-ink-2); font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none }
+.lx-lich-su-chyusen .abtn.primary { background: var(--ux-accent); border-color: transparent; color: #fff; box-shadow: 0 6px 14px -8px var(--ux-accent) }
+.lx-lich-su-chyusen .abtn.mint { color: var(--ux-mint); border-color: color-mix(in srgb, var(--ux-mint) 45%, transparent) }
+.lx-lich-su-chyusen .abtn.warn { color: var(--ux-warn); border-color: color-mix(in srgb, var(--ux-warn) 45%, transparent) }
+.lx-lich-su-chyusen .abtn:disabled { opacity: 0.45; cursor: not-allowed }
+.lx-lich-su-chyusen .u271-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px }
+.lx-lich-su-chyusen .lx-tl-note { padding: 18px 16px 22px; text-align: center; font-size: 13px; font-weight: 650; color: var(--ux-ink-3) }
+
+/* Lucian UX/UI Prompt #271 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#271 */
+/* #271 Filterable changelog — CSS as adapted in the approved demo: full width,
+   laid into the page flow instead of the original fixed 300x480 box with an
+   absolutely positioned header and inner scroll area (.u271-sc is static).
+   The .u271-im image block is omitted (history entries have no artwork).
+   Filtering is done by React state, so non-matching entries unmount instead
+   of folding via .is-off; the fold rules are kept verbatim from the element. */
+.lx-lich-su-chyusen .u271 { position: relative; width: 100%; border-radius: 24px; background: var(--ux-surface); box-shadow: 0 0 0 1px var(--ux-line), 0 24px 48px -32px var(--ux-shadow-strong); color: var(--ux-ink); overflow: hidden }
+.lx-lich-su-chyusen .u271-hd { position: relative; padding: 18px 16px 12px }
+.lx-lich-su-chyusen .u271-hd h3 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: -0.035em }
+.lx-lich-su-chyusen .u271-hd p { margin: 3px 0 0; font-size: 10.5px; font-weight: 650; color: var(--ux-ink-3) }
+.lx-lich-su-chyusen .u271-cs { position: relative; display: flex; gap: 2px; margin-top: 14px; padding: 3px; border-radius: 999px; background: var(--ux-surface-2); box-shadow: inset 0 0 0 1px var(--ux-line) }
+.lx-lich-su-chyusen .u271-pl { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 12px) / 4); border-radius: 999px; background: var(--ux-surface); box-shadow: 0 2px 6px -2px var(--ux-shadow-strong), 0 0 0 1px var(--ux-line); transition: transform 0.4s cubic-bezier(0.3, 1.3, 0.5, 1) }
+.lx-lich-su-chyusen .u271-ch { position: relative; flex: 1; height: 28px; border: 0; border-radius: 999px; background: none; color: var(--ux-ink-3); font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: color 0.25s; display: inline-flex; align-items: center; justify-content: center; gap: 4px }
+.lx-lich-su-chyusen .u271-ch.is-on { color: var(--ux-ink) }
+.lx-lich-su-chyusen .u271-ch:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 1px }
+.lx-lich-su-chyusen .u271-ch i { font-style: normal; font-size: 9px; font-weight: 850; color: var(--ux-ink-3); font-variant-numeric: tabular-nums }
+.lx-lich-su-chyusen .u271-sc { position: relative; padding: 4px 16px 20px 10px }
+.lx-lich-su-chyusen .u271-tl { position: relative }
+.lx-lich-su-chyusen .u271-tl::before { content: ""; position: absolute; left: 15px; top: 12px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--ux-line) }
+.lx-lich-su-chyusen .u271-en { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.45s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.3s, transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1) }
+.lx-lich-su-chyusen .u271-en.is-off { grid-template-rows: 0fr; opacity: 0; transform: translateX(10px) }
+.lx-lich-su-chyusen .u271-en > div { min-height: 0; overflow: hidden }
+.lx-lich-su-chyusen .u271-in { position: relative; padding: 6px 0 12px 32px }
+.lx-lich-su-chyusen .u271-dt { position: absolute; left: 10px; top: 10px; width: 12px; height: 12px; border-radius: 50%; background: var(--ux-surface); box-shadow: inset 0 0 0 2px var(--c) }
+.lx-lich-su-chyusen .u271-dt.is-new { background: var(--c) }
+.lx-lich-su-chyusen .u271-dt.is-new::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--c); animation: u271-p 1.8s ease-out infinite }
+@keyframes u271-p { from { transform: scale(0.6); opacity: 0.9 } to { transform: scale(1.5); opacity: 0 } }
+.lx-lich-su-chyusen .u271-mt { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; color: var(--ux-ink-3) }
+.lx-lich-su-chyusen .u271-mt b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; color: var(--ux-ink-2) }
+.lx-lich-su-chyusen .u271-tg { padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); font-size: 9.5px; font-weight: 850 }
+.lx-lich-su-chyusen .u271-nw { margin-left: auto; padding: 2px 6px; border-radius: 5px; background: var(--ux-ink); color: var(--ux-surface); font-size: 9px; font-weight: 850 }
+.lx-lich-su-chyusen .u271-in h4 { margin: 6px 0 0; font-size: 13.5px; font-weight: 850; letter-spacing: -0.02em; line-height: 1.3 }
+.lx-lich-su-chyusen .u271-in p { margin: 4px 0 0; font-size: 11px; line-height: 1.5; font-weight: 600; color: var(--ux-ink-2) }
+@media (prefers-reduced-motion: reduce) { .lx-lich-su-chyusen .u271-en, .lx-lich-su-chyusen .u271-pl { transition: none } .lx-lich-su-chyusen .u271-dt.is-new::after { animation: none } }
+
+/* Lucian UX/UI Prompt #440 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#440 */
+/* #440 First-run empty state — same demo-adapted CSS as the Chyusen page
+   (full-width root, padding-based height). The .is-done state machine is kept
+   in CSS but never triggered: the real CTA navigates to the Chyusen page. */
+.lx-lich-su-chyusen .u440 { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px 0 6px }
+.lx-lich-su-chyusen .u440-il { width: 176px; height: 132px; overflow: visible; animation: u440-float 3.2s ease-in-out infinite }
+@keyframes u440-float { 50% { transform: translateY(-6px) } }
+.lx-lich-su-chyusen .u440-il .sh { fill: var(--ux-ink); opacity: 0.08; transform-box: fill-box; transform-origin: center; animation: u440-sh 3.2s ease-in-out infinite }
+@keyframes u440-sh { 50% { transform: scaleX(0.86); opacity: 0.05 } }
+.lx-lich-su-chyusen .u440-il .bk { fill: color-mix(in srgb, var(--ux-accent) 38%, var(--ux-surface)) }
+.lx-lich-su-chyusen .u440-il .fr { fill: var(--ux-accent) }
+.lx-lich-su-chyusen .u440-il .fh { fill: #fff; opacity: 0.16 }
+.lx-lich-su-chyusen .u440-il .doc rect.p { fill: var(--ux-surface); stroke: var(--ux-line-2); stroke-width: 1.2 }
+.lx-lich-su-chyusen .u440-il .doc .ln { fill: var(--ux-line-2) }
+.lx-lich-su-chyusen .u440-il .doc .hd { fill: var(--ux-mint) }
+.lx-lich-su-chyusen .u440-il .doc { opacity: 0; transform: translateY(-110px) rotate(-10deg); transform-box: view-box; transform-origin: 80px 50px }
+.lx-lich-su-chyusen .u440-il .fol { transform-box: view-box; transform-origin: 80px 112px }
+.lx-lich-su-chyusen .u440-il .sp { fill: var(--ux-warn); transform-box: fill-box; transform-origin: center; animation: u440-tw 2.4s ease-in-out infinite }
+.lx-lich-su-chyusen .u440-il .sp:nth-of-type(2) { animation-delay: -0.8s; fill: var(--ux-mint) }
+.lx-lich-su-chyusen .u440-il .sp:nth-of-type(3) { animation-delay: -1.6s; fill: var(--ux-accent-2) }
+@keyframes u440-tw { 0%, 100% { transform: scale(0.6); opacity: 0.35 } 50% { transform: scale(1); opacity: 1 } }
+.lx-lich-su-chyusen .u440.is-done .u440-il .doc { animation: u440-drop 0.8s cubic-bezier(0.4, 0, 0.6, 1) forwards }
+@keyframes u440-drop { 0% { opacity: 0; transform: translateY(-110px) rotate(-10deg) } 20% { opacity: 1 } 62% { transform: translateY(6px) rotate(2deg) } 80% { transform: translateY(-3px) rotate(-1deg) } 100% { opacity: 1; transform: none } }
+.lx-lich-su-chyusen .u440.is-done .u440-il .fol { animation: u440-bump 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) 0.38s }
+@keyframes u440-bump { 0% { transform: none } 25% { transform: scale(1.06, 0.9) } 55% { transform: scale(0.97, 1.04) } 100% { transform: none } }
+.lx-lich-su-chyusen .u440-burst { position: absolute; left: 50%; top: 50%; width: 0; height: 0 }
+.lx-lich-su-chyusen .u440-burst i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); opacity: 0 }
+.lx-lich-su-chyusen .u440.is-done .u440-burst i { animation: u440-pop 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) 0.42s forwards }
+@keyframes u440-pop { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1) } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-58px) scale(0.4) } }
+.lx-lich-su-chyusen .u440-ill { position: relative }
+.lx-lich-su-chyusen .u440-h { display: grid; margin: 14px 0 16px }
+.lx-lich-su-chyusen .u440-h b { grid-area: 1/1; font-size: 18px; font-weight: 700; letter-spacing: -0.025em; transition: opacity 0.25s var(--ux-ease), transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1), filter 0.25s }
+.lx-lich-su-chyusen .u440-h b + b { opacity: 0; transform: translateY(8px); filter: blur(3px) }
+.lx-lich-su-chyusen .u440.is-done .u440-h b:first-child { opacity: 0; transform: translateY(-8px); filter: blur(3px) }
+.lx-lich-su-chyusen .u440.is-done .u440-h b + b { opacity: 1; transform: none; filter: none; transition-delay: 0.45s }
+.lx-lich-su-chyusen .u440-sub { margin: -6px 0 16px; font-size: 13px; line-height: 1.5; color: var(--ux-ink-2); font-weight: 550; max-width: 340px }
+.lx-lich-su-chyusen .u440-go { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--ux-accent); color: var(--ux-accent-ink); font-size: 14px; font-weight: 650; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 22px -12px var(--ux-accent); transform: scale(var(--k, 1)); transition: transform 0.45s cubic-bezier(0.34, 1.7, 0.5, 1), box-shadow 0.2s; cursor: pointer; text-decoration: none }
+.lx-lich-su-chyusen .u440-go:hover { --k: 1.03 }
+.lx-lich-su-chyusen .u440-go:active { --k: 0.94; transition: transform 0.1s var(--ux-ease) }
+.lx-lich-su-chyusen .u440-go svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round }
+.lx-lich-su-chyusen .u440 .u440-go:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px }
+.lx-lich-su-chyusen .u440-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }

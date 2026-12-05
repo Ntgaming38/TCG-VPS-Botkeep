@@ -1,5 +1,4 @@
 import StockHistoryButton from "@/components/StockHistoryButton";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -26,10 +25,11 @@ import { ProductListSkeleton } from "@/components/PageSkeletons";
 import { ProductNameSuggestions } from "@/components/ProductNameSuggestions";
 import { sortProductsByRecentPurchase } from "@shared/productRecentOrder";
 import { COOKIE_NAME } from "@shared/const";
-import { Plus, Search, Filter, Package, LayoutGrid, List, MoreVertical, Pencil, Trash2, ImagePlus, RefreshCw, Loader2, CheckCircle2, CircleAlert, PaintBucket } from "lucide-react";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { Plus, Search, Package, LayoutGrid, List, MoreVertical, Pencil, Trash2, ImagePlus, RefreshCw, Loader2, CheckCircle2, CircleAlert, PaintBucket } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useState, useRef } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
+import "../styles/lucian-san-pham.css";
 
 type ImageRefreshStatus = {
   id: number;
@@ -299,11 +299,11 @@ export default function Products() {
   }, [activeType, cardSort, products]);
 
   return (
-    <div className="space-y-6">
+    <div className="lx-san-pham space-y-6">
       {imageRefreshStatus && <div role="status" aria-live="polite" aria-busy={imageRefreshStatus.state === "loading"} className={`rounded-lg border px-3 py-3 text-sm ${imageRefreshStatus.state === "loading" ? "border-sky-400/40 bg-sky-500/10 text-sky-200" : imageRefreshStatus.state === "success" ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : imageRefreshStatus.state === "cancelled" ? "border-amber-400/40 bg-amber-500/10 text-amber-100" : "border-red-400/40 bg-red-500/10 text-red-200"}`}><div className="flex items-start gap-2"><span className="mt-0.5 shrink-0">{imageRefreshStatus.state === "loading" ? <Loader2 className="h-4 w-4 animate-spin" /> : imageRefreshStatus.state === "success" ? <CheckCircle2 className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><span className="font-semibold">{imageRefreshStatus.state === "loading" ? "Đang xử lý ảnh AI" : imageRefreshStatus.state === "success" ? "Đã xử lý ảnh thành công" : imageRefreshStatus.state === "cancelled" ? "Đã hủy xử lý ảnh AI" : "Xử lý ảnh không thành công"}</span><div className="flex items-center gap-2"><span className="font-mono text-xs font-bold">{imageRefreshStatus.progress}%</span>{imageRefreshStatus.state === "loading" && <Button type="button" size="sm" variant="outline" onClick={handleCancelImageRefresh} className="h-7 border-current/50 bg-transparent px-2 text-xs text-current hover:bg-current/10"><CircleAlert className="mr-1 h-3.5 w-3.5" />Hủy xử lý</Button>}</div></div><p className="mt-1 text-xs opacity-90">{imageRefreshStatus.message}</p><div className="mt-2 h-2 overflow-hidden rounded-full bg-black/20" aria-label={`Tiến độ ${imageRefreshStatus.progress}%`}><div className={`h-full rounded-full transition-[width] duration-300 ${imageRefreshStatus.state === "error" ? "bg-red-300" : imageRefreshStatus.state === "success" ? "bg-emerald-300" : imageRefreshStatus.state === "cancelled" ? "bg-amber-300" : "bg-sky-300"}`} style={{ width: `${imageRefreshStatus.progress}%` }} /></div><div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] opacity-80">{IMAGE_REFRESH_STEPS.map((step, index) => <span key={step.label} className={index < imageRefreshStatus.step || imageRefreshStatus.state === "success" && index === IMAGE_REFRESH_STEPS.length - 1 ? "font-semibold opacity-100" : ""}>{index < imageRefreshStatus.step || imageRefreshStatus.state === "success" && index === IMAGE_REFRESH_STEPS.length - 1 ? "✓ " : "○ "}{step.label}</span>)}</div></div></div></div>}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{getTypeLabel()}</h1>
+          <h1 className="page-title-rgb text-2xl font-bold text-foreground">{getTypeLabel()}</h1>
           <p className="text-muted-foreground text-sm mt-1">Quản lý {getTypeLabel().toLowerCase()} của bạn. Sản phẩm đã bán hết được ẩn và sẽ hiện lại khi nhập hàng.</p>
         </div>
         <Dialog open={showAddDialog} onOpenChange={handleAddDialogChange}>
@@ -519,6 +519,8 @@ export default function Products() {
         }}
       />
 
+      {!pathType && <ProductTypeTabs value={typeFilter} onChange={setTypeFilter} />}
+
       {/* Search and Filter */}
       <div className="flex gap-3 flex-wrap">
         <div className="relative flex-1 min-w-[200px]">
@@ -530,21 +532,6 @@ export default function Products() {
             className="pl-10"
           />
         </div>
-        {!pathType && (
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="w-[140px]">
-              <Filter className="h-4 w-4 mr-2" />
-              <SelectValue placeholder="Loại" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tất cả</SelectItem>
-              <SelectItem value="card">Card</SelectItem>
-              <SelectItem value="box">Box</SelectItem>
-              <SelectItem value="pack">Pack</SelectItem>
-              <SelectItem value="junk_pack">Pack Rác</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
         {activeType === "card" && (
           <Select value={cardSort} onValueChange={(value) => setCardSort(value as "newest" | "rarity" | "roi" | "marketPrice")}>
             <SelectTrigger className="w-[220px]">
@@ -575,10 +562,9 @@ export default function Products() {
           <p className="text-sm text-muted-foreground/70 mt-1">Bấm "Thêm mới" để bắt đầu</p>
         </div>
       ) : (
-        viewMode === "grid" ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        viewMode === "grid" ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
           {sortedProducts.map((product: any) => (
-            <Card key={product.id} className="bg-card neon-card hover:border-primary/30 transition-colors group">
-              <CardContent className="p-4">
+            <article key={product.id} className="u441-c group">
                 <div className="flex items-start justify-between mb-3">
                   <ProductTypeBadge type={product.type} />
                   <div className="flex items-center gap-1">
@@ -589,44 +575,37 @@ export default function Products() {
                   </div>
                 </div>
                 {/* Product image / shared fallback */}
-                <ProductImageAdjuster entity="product" id={product.id} kind={product.type === "card" ? "card" : "box-pack"} src={product.image} initialZoom={product.imageZoom ?? (product.type === "card" ? cardImageZoom : boxPackImageZoom)} initialPositionX={product.imagePositionX} initialPositionY={product.imagePositionY} alt={product.image ? product.name : `${product.name} — chưa có ảnh`} className="mb-3 rounded-lg border border-white/90" />
-	                <div className="mt-3 flex min-w-0 items-center justify-between gap-2">
-	                  <div className="flex min-w-0 items-center gap-1.5"><h3 className="min-w-0 truncate font-semibold text-sm">{product.name}</h3>{product.type === "card" && product.cardNumber && <span className="rgb-card-number shrink-0 whitespace-nowrap text-xs font-semibold text-sky-300" title={`Card Number: ${product.cardNumber}`}>#{product.cardNumber}</span>}{product.type === "card" && <RankBadge rank={product.condition} marketPrice={product.marketPrice} className="ml-1.5" />}</div>
+                <ProductImageAdjuster entity="product" id={product.id} kind={product.type === "card" ? "card" : "box-pack"} src={product.image} initialZoom={product.imageZoom ?? (product.type === "card" ? cardImageZoom : boxPackImageZoom)} initialPositionX={product.imagePositionX} initialPositionY={product.imagePositionY} alt={product.image ? product.name : `${product.name} — chưa có ảnh`} className="rounded-[16px] border border-white/90" />
+                <div className="u441-bd">
+	                <div className="flex min-w-0 items-center justify-between gap-2">
+	                  <div className="flex min-w-0 items-center gap-1.5"><h3 className="u441-nm min-w-0 truncate">{product.name}</h3>{product.type === "card" && product.cardNumber && <span className="rgb-card-number shrink-0 whitespace-nowrap text-xs font-semibold text-sky-300" title={`Card Number: ${product.cardNumber}`}>#{product.cardNumber}</span>}{product.type === "card" && <RankBadge rank={product.condition} marketPrice={product.marketPrice} className="ml-1.5" />}</div>
 	                  {product.type === "card" && <RarityBadge rarity={product.rarity} />}
 	                </div>
-                <p className="text-xs text-muted-foreground mt-1">{product.series} - {product.setName || 'N/A'}</p>
-                <div className="mt-3 pt-3 border-t border-border/50 grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <span className="text-muted-foreground">SL:</span>
-                    <StockHistoryButton product={product} />
-                  </div>
-	                  <div>
-	                    <span className="text-muted-foreground">Mua:</span>
-	                    <span className="ml-1 font-medium">{formatYen(Number(product.buyPrice) * Number(product.quantity || 0))}</span>
-	                    <span className="ml-1 text-[10px] text-sky-200">({product.quantity} × {formatYen(Number(product.buyPrice))}/{productTypeLabel(product.type)})</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Giá TT:</span>
-	                    <span className="ml-1 font-medium">{formatYen(Number(product.marketPrice) * Number(product.quantity || 0))}</span>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Lãi:</span>
-	                    <span className={`ml-1 font-medium ${Number(product.marketPrice) - Number(product.buyPrice) >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-	                      {formatSignedYen((Number(product.marketPrice) - Number(product.buyPrice)) * Number(product.quantity || 0))}
-                    </span>
-                  </div>
+                <p className="u441-sub">{product.series} - {product.setName || 'N/A'}</p>
+                <div className="u441-pc">
+                  <b>{formatYen(Number(product.marketPrice) * Number(product.quantity || 0))}</b>
+                  <small>Mua: {formatYen(Number(product.buyPrice) * Number(product.quantity || 0))}</small>
                 </div>
-              </CardContent>
-            </Card>
+                <div className="lx-prod-meta">
+                  <span>({product.quantity} × {formatYen(Number(product.buyPrice))}/{productTypeLabel(product.type)})</span>
+                  <span className={Number(product.marketPrice) - Number(product.buyPrice) >= 0 ? "lx-profit-pos" : "lx-profit-neg"}>Lãi: {formatSignedYen((Number(product.marketPrice) - Number(product.buyPrice)) * Number(product.quantity || 0))}</span>
+                </div>
+                <div className="u441-row">
+                  <span className="u441-stock">SL: <StockHistoryButton product={product} /></span>
+                  {formatDeltaPercent(Number(product.buyPrice), Number(product.marketPrice)) && <span className={`u441-delta${Number(product.marketPrice) - Number(product.buyPrice) < 0 ? " lx-neg" : ""}`}>{formatDeltaPercent(Number(product.buyPrice), Number(product.marketPrice))}</span>}
+                </div>
+                </div>
+            </article>
           ))}
-        </div> : <div className="space-y-2">
+        </div> : <div className="ux space-y-2">
           {sortedProducts.map((product: any) => {
             const metricColumns = visibleListColumns.filter((column) => ["quantity", "buyPrice", "marketPrice", "profit"].includes(column));
-	            return <Card key={product.id} className="bg-card transition-colors hover:border-primary/30"><CardContent className="flex items-center gap-2 p-2.5 sm:gap-3 sm:p-3">
-	              <div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><h3 className="max-w-full truncate text-sm font-semibold">{product.name}</h3>{product.type === "card" && product.cardNumber && <span className="rgb-card-number shrink-0 whitespace-nowrap text-xs font-semibold text-sky-300" title={`Card Number: ${product.cardNumber}`}>#{product.cardNumber}</span>}{product.type === "card" && <RankBadge rank={product.condition} marketPrice={product.marketPrice} className="ml-1.5" />}<ProductTypeBadge type={product.type} compact />{product.type === "card" && visibleListColumns.includes("rarity") && <RarityBadge rarity={product.rarity} />}{visibleListColumns.includes("status") && <Badge variant={product.status === "in_stock" ? "default" : "secondary"} className="text-[10px]">{product.status === "in_stock" ? "Trong kho" : product.status === "sold" ? "Đã bán" : product.status}</Badge>}</div>{visibleListColumns.includes("series") && <p className="mt-0.5 truncate text-xs text-muted-foreground">{product.series} · {product.setName || "N/A"}</p>}</div>
+	            return <div key={product.id} className="u039-row">
+	              <div className="u039-art"><ProductImageAdjuster entity="product" id={product.id} kind={product.type === "card" ? "card" : "box-pack"} src={product.image} initialZoom={product.imageZoom ?? (product.type === "card" ? cardImageZoom : boxPackImageZoom)} initialPositionX={product.imagePositionX} initialPositionY={product.imagePositionY} alt={product.image ? product.name : `${product.name} — chưa có ảnh`} className="h-full w-full" /></div>
+              <div className="min-w-0 flex-1"><div className="flex min-w-0 flex-wrap items-center gap-1.5"><h3 className="max-w-full truncate text-sm font-semibold">{product.name}</h3>{product.type === "card" && product.cardNumber && <span className="rgb-card-number shrink-0 whitespace-nowrap text-xs font-semibold text-sky-300" title={`Card Number: ${product.cardNumber}`}>#{product.cardNumber}</span>}{product.type === "card" && <RankBadge rank={product.condition} marketPrice={product.marketPrice} className="ml-1.5" />}<ProductTypeBadge type={product.type} compact />{product.type === "card" && visibleListColumns.includes("rarity") && <RarityBadge rarity={product.rarity} />}{visibleListColumns.includes("status") && <Badge variant={product.status === "in_stock" ? "default" : "secondary"} className="text-[10px]">{product.status === "in_stock" ? "Trong kho" : product.status === "sold" ? "Đã bán" : product.status}</Badge>}</div>{visibleListColumns.includes("series") && <p className="mt-0.5 truncate text-xs text-muted-foreground">{product.series} · {product.setName || "N/A"}</p>}</div>
               {metricColumns.length > 0 && <div className="grid shrink-0 grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] sm:flex sm:items-center sm:gap-x-3">{metricColumns.map((column) => <ProductListMetric key={column} product={product} column={column} />)}</div>}
               <ProductActionMenu product={product} onEdit={openEdit} onUpload={(id) => { setUploadingId(id); fileInputRef.current?.click(); }} onRefreshImage={handleRefreshImage} refreshingImageId={refreshImage.isPending ? (refreshImage.variables?.id ?? null) : null} onWhitenImage={handleWhitenImage} whiteningImageId={whitenImage.isPending ? (whitenImage.variables?.id ?? null) : null} onDelete={handleDelete} />
-            </CardContent></Card>;
+            </div>;
           })}
         </div>
       )}
@@ -636,6 +615,82 @@ export default function Products() {
           <AlertDialogFooter><AlertDialogCancel disabled={deleteProduct.isPending}>Hủy</AlertDialogCancel><AlertDialogAction className="bg-red-600 text-white hover:bg-red-700" disabled={deleteProduct.isPending} onClick={() => deleteCandidate && deleteProduct.mutate({ id: deleteCandidate.id })}>{deleteProduct.isPending ? "Đang xóa..." : "Xóa sản phẩm"}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+
+const PRODUCT_TYPE_TABS = [
+  { value: "all", label: "Tất cả" },
+  { value: "card", label: "Card" },
+  { value: "box", label: "Box" },
+  { value: "pack", label: "Pack" },
+  { value: "junk_pack", label: "Pack Rác" },
+];
+
+function formatDeltaPercent(buyPrice: number, marketPrice: number) {
+  if (!(buyPrice > 0)) return null;
+  const pct = Math.round(((marketPrice - buyPrice) / buyPrice) * 100);
+  return `${pct > 0 ? "+" : ""}${pct}%`;
+}
+
+/* Lucian #039 sliding pill tabs driving the real type filter (replaces the
+   old Select when the page is not already locked to one type by URL). The
+   pill is positioned from the active tab's measured geometry, as in the
+   original element's script; arrow keys move the selection. The demo's
+   per-tab counts are not shown: the list is filtered server-side, so
+   per-type totals are not available on the client. */
+function ProductTypeTabs({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const tabsRef = useRef<Array<HTMLButtonElement | null>>([]);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  const firstRunRef = useRef(true);
+  const activeIndex = Math.max(0, PRODUCT_TYPE_TABS.findIndex((tab) => tab.value === value));
+
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    const tab = tabsRef.current[activeIndex];
+    if (!pill || !tab) return;
+    const move = (animate: boolean) => {
+      if (!animate) pill.style.transition = "none";
+      pill.style.setProperty("--x", `${tab.offsetLeft}px`);
+      pill.style.setProperty("--w", `${tab.offsetWidth}px`);
+      if (!animate) { void pill.offsetWidth; pill.style.transition = ""; }
+    };
+    move(!firstRunRef.current);
+    firstRunRef.current = false;
+    const onResize = () => move(false);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [activeIndex]);
+
+  const select = (index: number, focus: boolean) => {
+    onChange(PRODUCT_TYPE_TABS[index].value);
+    if (focus) tabsRef.current[index]?.focus();
+  };
+
+  return (
+    <div className="ux u039">
+      <div className="u039-tabs" role="tablist" aria-label="Lọc loại sản phẩm">
+        <span ref={pillRef} className="u039-pill" aria-hidden="true" />
+        {PRODUCT_TYPE_TABS.map((tab, index) => (
+          <button
+            key={tab.value}
+            ref={(el) => { tabsRef.current[index] = el; }}
+            className="u039-tab"
+            type="button"
+            role="tab"
+            aria-selected={index === activeIndex}
+            tabIndex={index === activeIndex ? 0 : -1}
+            onClick={() => select(index, false)}
+            onKeyDown={(event) => {
+              const d = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+              if (d) { event.preventDefault(); select((index + d + PRODUCT_TYPE_TABS.length) % PRODUCT_TYPE_TABS.length, true); }
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

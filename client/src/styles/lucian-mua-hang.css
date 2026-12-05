@@ -1,0 +1,129 @@
+/* Lucian UX/UI ports for the Purchases page.
+   Tokens: the --ux-* names the Lucian elements read are defined here by pointing
+   them at the app's own theme variables (client/src/index.css), scoped under the
+   page wrapper .lx-mua-hang so nothing leaks to other pages. The .dark copy
+   only overrides the tokens that need theme-specific fixed values (semantic
+   colours and shadows the app variables do not provide). */
+
+/* Lucian UX/UI Prompt #317 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#317 */
+
+.lx-mua-hang {
+  --ux-page: var(--background);
+  --ux-surface: var(--card);
+  --ux-surface-2: var(--muted);
+  --ux-surface-3: var(--secondary);
+  --ux-ink: var(--foreground);
+  --ux-ink-2: var(--muted-foreground);
+  --ux-ink-3: color-mix(in srgb, var(--muted-foreground) 72%, var(--background));
+  --ux-line: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --ux-line-2: color-mix(in srgb, var(--foreground) 17%, transparent);
+  --ux-accent: var(--primary);
+  --ux-accent-2: #2f8fe0;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ux-accent-ink: var(--primary-foreground);
+  --ux-mint: #119c72;
+  --ux-warn: #d6731e;
+  --ux-danger: #d93a55;
+  --ux-shadow: rgba(40, 30, 80, 0.14);
+  --ux-shadow-strong: rgba(40, 30, 80, 0.3);
+  --ux-grad: linear-gradient(120deg, #7b61ff, #3d8bff 55%, #1fb89a);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.dark .lx-mua-hang {
+  --ux-accent-2: #7db4ff;
+  --ux-accent-soft: color-mix(in srgb, var(--primary) 22%, transparent);
+  --ux-mint: #7ee8c0;
+  --ux-warn: #ffb26b;
+  --ux-danger: #ff7d8c;
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+  --ux-grad: linear-gradient(120deg, #b7a4ff, #7db4ff 55%, #a5f2d3);
+}
+
+/* .ux base rules (from the Lucian tokens file), scoped to this page.
+   The project has its own font, so .ux inherits it. */
+.lx-mua-hang .ux,
+.lx-mua-hang .ux *,
+.lx-mua-hang .ux *::before,
+.lx-mua-hang .ux *::after {
+  box-sizing: border-box;
+}
+.lx-mua-hang .ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.lx-mua-hang .ux :is(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+.lx-mua-hang .ux button {
+  cursor: pointer;
+}
+.lx-mua-hang .ux :focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-mua-hang .ux,
+  .lx-mua-hang .ux *,
+  .lx-mua-hang .ux *::before,
+  .lx-mua-hang .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Page chrome in the Lucian language: totals summary card. */
+.lx-mua-hang .lx-sumcard {
+  border-radius: 20px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line);
+  padding: 16px;
+}
+
+/* #317 Sort list with flying rows — CSS kept as shipped in the approved demo
+   adaptation (full width, two-line rows), except:
+   - rows stay in normal flow (position:relative) instead of absolute stacks:
+     real purchase rows carry action buttons, type badges and optional notes,
+     so a fixed 52px slot cannot hold them. The flight itself is preserved —
+     a FLIP pass in the page transforms each row from its old position with
+     the element's own .6s cubic-bezier(.3,1.1,.4,1) transition, and the
+     .up/.dn lift + ▲/▼ delta marker rules below are unchanged;
+   - the generic value-span rule is scoped to .p so the app's own badges
+     inside a row keep their typography;
+   - .p is width:auto: real totals exceed the demo's fixed 66px column. */
+.u317{position:relative;width:100%;display:flex;flex-direction:column;padding:16px;border-radius:28px;background:var(--ux-surface);box-shadow:0 0 0 1px var(--ux-line),0 30px 60px -36px var(--ux-shadow-strong);overflow:hidden}
+.u317-ss{display:flex;gap:4px;padding:4px;border-radius:13px;background:var(--ux-surface-2)}
+.u317-s{flex:1;height:32px;border:0;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:4px;background:none;font-size:12.5px;font-weight:750;color:var(--ux-ink-3)}
+.u317-s[aria-pressed="true"]{background:var(--ux-surface);color:var(--ux-ink);box-shadow:0 0 0 1px var(--ux-line)}
+.u317-s svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;transition:transform .35s var(--ux-spring);opacity:0}
+.u317-s[aria-pressed="true"] svg{opacity:1}
+.u317-s.desc svg{transform:rotate(180deg)}
+.u317-ls{position:relative;margin:10px 0 0;padding:0;list-style:none}
+.u317-r{position:relative;display:block;margin-top:4px;border-radius:12px;background:var(--ux-surface);transition:transform .6s cubic-bezier(.3,1.1,.4,1),box-shadow .3s}
+.u317-r:first-child{margin-top:0}
+.u317-r.up{z-index:2;box-shadow:0 10px 22px -12px var(--ux-shadow-strong)}
+.u317-r.dn{z-index:0;opacity:.9}
+.lx-mua-hang .lx-rrow{display:flex;align-items:center;gap:6px;min-height:52px;padding:6px 8px}
+.u317-r i{flex:none;width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--a),var(--b))}
+.u317-r b{flex:1;min-width:0;font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u317-r b .nm{display:flex;align-items:center;gap:6px;font-family:inherit;font-size:12.5px;font-weight:750;color:var(--ux-ink);letter-spacing:-.01em;text-align:left;white-space:nowrap;overflow:hidden}
+.u317-r b .nm>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.u317-r b small{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--ux-ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.u317-r .p{flex:none;text-align:right;font:650 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ux-ink-3);font-variant-numeric:tabular-nums}
+.u317-r .p.k{color:var(--ux-ink);font-weight:800}
+.u317-r em{width:20px;flex:none;font-style:normal;font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;text-align:right;opacity:0;transition:opacity .3s}
+.u317-r em.show{opacity:1}
+.lx-mua-hang .lx-rp{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:3px}
+.lx-mua-hang .lx-rp small{font-size:11px;font-weight:600;color:var(--ux-ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lx-mua-hang .lx-ract{display:flex;flex:none;align-items:center;gap:4px}
+.lx-mua-hang .lx-note{padding:0 8px 7px 42px;font-size:12px;font-style:italic;color:var(--ux-ink-3)}
