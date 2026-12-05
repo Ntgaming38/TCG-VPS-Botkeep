@@ -115,7 +115,7 @@
 .lx-chyusen .today-pick .tp-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .lx-chyusen .today-pick .tp-shop { font-size: 11.5px; font-weight: 700; color: var(--ux-ink-3); white-space: nowrap }
 
-.lx-chyusen .ecard { background: var(--ux-surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--ux-line); padding: 14px; animation: lx-chyusen-card-in 0.5s var(--ux-ease) both; animation-delay: calc(var(--i, 0) * 45ms) }
+.lx-chyusen .ecard { background: var(--ux-surface); border-radius: 18px; box-shadow: 0 0 0 1px var(--ux-line); padding: 14px; animation: lx-chyusen-card-in 0.5s var(--ux-ease) both; animation-delay: calc(var(--i, 0) * 45ms); min-width: 0 }
 .lx-chyusen .ecard.is-overdue { box-shadow: 0 0 0 1px var(--ux-danger), 0 0 22px rgba(248, 113, 113, 0.25) }
 @keyframes lx-chyusen-card-in { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .lx-chyusen .ecard { animation: none } }

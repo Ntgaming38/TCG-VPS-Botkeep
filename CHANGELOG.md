@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.12 — 2026-12-06
+
+Sửa lỗi thẻ Chyusen tràn màn hình ngang trên điện thoại (chủ app báo về): danh sách bốc thăm là lưới CSS, mà ô lưới có chiều rộng tối thiểu tự động bằng min-content của nội dung. Tên sản phẩm bốc thăm là tiếng Nhật dài và được cắt bằng ellipsis (white-space: nowrap) nên min-content của nó là cả tên trên một dòng — thẻ phình ra ~720px trên màn hình 375px, đẩy cụm huy hiệu trạng thái văng khỏi mép phải và làm cả trang cuộn ngang. Nay khai `min-width: 0` cho `.ecard` để ô lưới co đúng cột và cơ chế cắt tên bằng dấu … hoạt động. Tăng APP_SHELL_CACHE lên v14. `server/chyusenCardOverflow.test.ts` khoá lỗi này.
+
 ## 1.2.11 — 2026-12-05
 
 Sửa lỗi vỡ bố cục toàn app sau bản 1.2.10 (chủ app chụp màn hình báo về): tiêu đề và nhãn thống kê bị bóp thành cột hẹp, chữ xuống dòng từng từ một, thanh tab dưới chạy lên đầu màn hình. Nguyên nhân: rule gốc `.u041` trong lucian-khung-app.css khai `position: relative` và `display` — CSS không nằm trong layer thắng utility đã layer hoá của Tailwind, nên nó đè class `fixed` và `md:hidden` của thanh tab dưới. Thanh tab thành một flex item thường của hàng sidebar wrapper và ép SidebarInset (toàn bộ nội dung trang) xuống gần 0px chiều rộng. Nay bỏ position/display khỏi rule `.u041` và `.lx-khung.u041` — các phần tử con của thanh tab đều position absolute và neo theo chính `fixed` của thanh. Tăng APP_SHELL_CACHE lên v13 để app đã cài bỏ bộ đệm cũ ngay. `server/tabBarPositionGuard.test.ts` khoá lỗi này: rule .u041 không được khai position/display, và host thanh tab phải giữ class fixed.
