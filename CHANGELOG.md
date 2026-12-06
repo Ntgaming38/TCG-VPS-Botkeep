@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.15 — 2026-12-06
+
+Sửa phần đầu bảng mở từ nút chuông có thể bị che khi không gian hiển thị trên iPhone bị thu hẹp. Bảng dùng vùng an toàn của màn hình, kể cả khi mở từ màn hình chính, và chỉ cuộn danh sách để giữ tiêu đề cùng nút “Xem tất cả” trong khung. `server/notificationCenterSafeArea.test.ts` kiểm tra khung vùng an toàn và vùng cuộn. Tăng bộ đệm giao diện PWA lên v17.
+
 ## 1.2.14 — 2026-12-06
 
 Thiết kế lại trang Quản lý hàng đang giao. CSS cũ ghi đè màu chữ của nút lọc, làm nhãn như “Tất cả” và “Chờ gửi” khó đọc khi được chọn. Thanh lọc mới có màu chữ và nền riêng cho từng giao diện, kèm số đơn theo trạng thái. Thẻ đơn chia rõ hạn gửi, đơn vị vận chuyển, mã vận đơn và cảnh báo quá hạn. `server/shippingUi.test.ts` kiểm tra độ tương phản của nút được chọn trong hai giao diện. Tăng bộ đệm giao diện PWA lên v16.
