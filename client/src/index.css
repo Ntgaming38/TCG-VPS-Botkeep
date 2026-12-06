@@ -834,10 +834,34 @@
     padding-top: calc(max(env(safe-area-inset-top, 0px), 59px) + 0.625rem);
   }
 }
+:root {
+  --mobile-tabbar-body-height: 62px;
+  --mobile-tabbar-bottom-padding: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  --mobile-tabbar-bubble-rise: 21px;
+}
+
 .mobile-tabbar {
   padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
   padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  padding-bottom: var(--mobile-tabbar-bottom-padding);
+}
+
+.support-floating {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+}
+
+#root:has(.app-topbar) .support-floating-hint {
+  display: inline-block;
+}
+
+#root:has(.app-topbar) .support-floating-hover-hint {
+  display: none;
+}
+
+/* Chừa khoảng trống trên cả phần bong bóng của tab đang chọn. */
+#root:has(.mobile-tabbar) .support-floating {
+  bottom: calc(var(--mobile-tabbar-body-height) + var(--mobile-tabbar-bottom-padding) + var(--mobile-tabbar-bubble-rise) + 1rem);
+  margin-right: env(safe-area-inset-right, 0px);
 }
 
 /* Radix đo khung này để tránh vùng tai thỏ và thanh Home khi đặt bảng chuông. */

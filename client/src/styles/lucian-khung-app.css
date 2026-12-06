@@ -165,7 +165,7 @@
      positioned and anchor to the host's own `fixed` positioning. */
 }
 .lx-khung.u041 {
-  height: calc(62px + env(safe-area-inset-bottom, 0px) + 6px);
+  height: calc(var(--mobile-tabbar-body-height) + var(--mobile-tabbar-bottom-padding));
 }
 .u041-bar {
   position: absolute;
@@ -189,7 +189,7 @@
 .u041-bub {
   position: absolute;
   left: var(--x);
-  top: -21px;
+  top: calc(-1 * var(--mobile-tabbar-bubble-rise));
   width: 40px;
   height: 40px;
   margin-left: -20px;
@@ -209,8 +209,8 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
-  height: 62px;
+  bottom: var(--mobile-tabbar-bottom-padding);
+  height: var(--mobile-tabbar-body-height);
   display: flex;
   margin: 0;
   padding: 0 14px;

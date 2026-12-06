@@ -1,6 +1,7 @@
 import { version as appVersion } from "../../../package.json";
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, QrCode, MessageCircle, Send, Video, Share2, Check, Copy } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +10,24 @@ interface SupportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
+
+const supportSuggestions = [
+  {
+    id: "login",
+    question: "Không nhận được mã đặt lại mật khẩu?",
+    answer: "Ở trang Đăng nhập, chọn Quên mật khẩu? để yêu cầu mã xác nhận. Kiểm tra lại địa chỉ email đã nhập và thư mục Spam.",
+  },
+  {
+    id: "shipping",
+    question: "Thêm mã vận đơn ở đâu?",
+    answer: "Mở Quản lý hàng đang giao, chọn Cập nhật ở đơn cần sửa. Nhập mã vận đơn rồi bấm Lưu giao hàng. Nếu đơn chưa được theo dõi, chọn Thêm đơn giao hàng trước.",
+  },
+  {
+    id: "chyusen",
+    question: "Xem kết quả bốc thăm ở đâu?",
+    answer: "Mở Chyusen để xem trạng thái các lượt đang theo dõi. Bấm nút chuông để xem nhắc hạn và thông báo kết quả.",
+  },
+] as const;
 
 export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
   const [showQr, setShowQr] = useState(false);
@@ -23,7 +42,7 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-slate-950/95 border border-white/15 text-white backdrop-blur-2xl shadow-2xl p-6 rounded-3xl overflow-y-auto max-h-[88dvh]">
+      <DialogContent className="grid-cols-1 max-w-md bg-slate-950/95 border border-white/15 text-white backdrop-blur-2xl shadow-2xl p-6 rounded-3xl overflow-y-auto max-h-[88dvh]">
         {/* Dải LED RGB trên đỉnh Card */}
         <div
           className="absolute top-0 left-0 right-0 h-[2.5px]"
@@ -41,15 +60,31 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
           <DialogTitle className="text-xl sm:text-2xl font-black uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 via-pink-400 to-cyan-400">
             Trung Tâm Hỗ Trợ TCG
           </DialogTitle>
-          <DialogDescription className="text-xs sm:text-sm text-slate-300">
+          <DialogDescription className="text-xs sm:text-sm text-white/75">
             Liên hệ trực tiếp với Admin để được hỗ trợ kỹ thuật, tài khoản hoặc giao dịch
           </DialogDescription>
         </DialogHeader>
 
+        <section aria-label="Gợi ý câu hỏi" className="rounded-2xl border border-white/15 bg-white/5 px-3.5 py-2.5">
+          <p className="text-xs font-semibold text-white/80">Gợi ý câu hỏi</p>
+          <Accordion type="single" collapsible>
+            {supportSuggestions.map(({ id, question, answer }) => (
+              <AccordionItem key={id} value={id} className="border-white/10">
+                <AccordionTrigger className="min-h-11 items-center gap-2 py-2.5 text-white hover:no-underline [&>svg]:text-white/70">
+                  {question}
+                </AccordionTrigger>
+                <AccordionContent className="pb-3 text-xs leading-relaxed text-white/80 sm:text-sm">
+                  {answer}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </section>
+
         <div className="space-y-3.5 my-3">
           {/* 1. KÊNH TELEGRAM */}
           <div className="rounded-2xl border border-sky-500/30 bg-sky-950/30 p-3.5 transition-all hover:border-sky-400/60 shadow-lg">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-400 shrink-0">
                   <Send className="w-5 h-5" />
@@ -100,7 +135,7 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
 
           {/* 2. KÊNH FACEBOOK */}
           <div className="rounded-2xl border border-blue-500/30 bg-blue-950/30 p-3.5 transition-all hover:border-blue-400/60 shadow-lg">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-400 shrink-0 font-black text-lg">
                   f
@@ -124,7 +159,7 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
 
           {/* 3. KÊNH TIKTOK */}
           <div className="rounded-2xl border border-pink-500/30 bg-pink-950/20 p-3.5 transition-all hover:border-pink-400/60 shadow-lg">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-pink-500/20 border border-pink-400/30 flex items-center justify-center text-pink-400 shrink-0">
                   <Video className="w-5 h-5" />

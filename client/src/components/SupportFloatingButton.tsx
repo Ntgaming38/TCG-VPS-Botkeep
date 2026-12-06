@@ -6,11 +6,7 @@ export default function SupportFloatingButton() {
 
   return (
     <>
-      {/* Nút bấm tròn nổi ở góc dưới màn hình — tính Safe Area cho iPhone notch/home bar */}
-      <div
-        className="fixed right-4 sm:right-6 z-40"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
-      >
+      <div className="support-floating fixed right-4 z-40 sm:right-6">
         <button
           onClick={() => setOpen(true)}
           aria-label="Liên hệ hỗ trợ"
@@ -30,8 +26,10 @@ export default function SupportFloatingButton() {
             💬
           </div>
 
-          {/* Tooltip hiển thị khi hover trên máy tính */}
-          <span className="hidden sm:group-hover:inline-block absolute right-full mr-3 px-3 py-1.5 text-xs font-bold text-white bg-black/90 border border-white/15 rounded-xl whitespace-nowrap shadow-xl backdrop-blur-md pointer-events-none transition-all">
+          <span aria-hidden="true" className="support-floating-hint absolute top-1/2 right-full mr-2 hidden -translate-y-1/2 rounded-full border border-white/15 bg-slate-950 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-md">
+            Cần hỗ trợ?
+          </span>
+          <span aria-hidden="true" className="support-floating-hover-hint hidden sm:group-hover:inline-block absolute right-full mr-3 px-3 py-1.5 text-xs font-bold text-white bg-black/90 border border-white/15 rounded-xl whitespace-nowrap shadow-xl backdrop-blur-md pointer-events-none transition-all">
             Hỗ trợ & Liên hệ
           </span>
         </button>
