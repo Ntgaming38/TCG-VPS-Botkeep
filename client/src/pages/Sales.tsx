@@ -1,5 +1,6 @@
 import { ComboDetails, ComboSaleDialog } from "@/components/ComboSaleDialog";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import "../styles/lucian-ban-hang.css";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -7,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { Plus, Search, DollarSign, ArrowUpDown, ArrowUp, ArrowDown, Pencil, Pin, Trash2, X, Eye } from "lucide-react";
+import { Plus, Search, DollarSign, ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, Pencil, Pin, Trash2, X, Eye } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Badge } from "@/components/ui/badge";
 import { AlertTriangle } from "lucide-react";
@@ -19,6 +20,8 @@ import { filterSalesByDateRange, summarizeSales } from "@shared/salesDateFilter"
 import { getQuickSaleDateRange, type SaleQuickPeriod } from "@shared/salesQuickDateRange";
 import { getSaleLocationSelectValue, resolveSaleLocationSelection } from "@shared/saleLocation";
 import SaleProfitDetails from "@/components/SaleProfitDetails";
+import { SalePricingPreview } from "@/components/SalePricingPreview";
+import { getSaleCostBasis } from "@shared/salePricing";
 import SalesReceipt from "@/components/SalesReceipt";
 import OfflineSaleDrafts from "@/components/OfflineSaleDrafts";
 import { useOfflineInStock, useOnlineStatus } from "@/lib/useOfflineData";
@@ -65,7 +68,7 @@ export default function Sales() {
   const accountId = useAccountId();
   const utils = trpc.useUtils();
   const { data: sales, refetch } = trpc.sales.list.useQuery({ search: search || undefined });
-  const { data: inventoryProducts } = useOfflineInStock();
+  const { data: inventoryProducts, isOfflineSnapshot } = useOfflineInStock();
   const online = useOnlineStatus();
   const [draftsRefreshKey, setDraftsRefreshKey] = useState(0);
   const { data: saleLocations = [] } = trpc.saleLocations.list.useQuery();
@@ -125,7 +128,14 @@ export default function Sales() {
     onError: (error) => toast.error(error.message),
   });
   const updateSavedSaleLocation = trpc.saleLocations.update.useMutation({
-    onSuccess: (data) => { setNewSale((current) => current.saleLocation === editingSaleLocation?.name ? { ...current, saleLocation: data.name } : current); setEditingSaleLocation(null); utils.saleLocations.list.invalidate(); utils.saleLocations.recent.invalidate(); toast.success("Đã cập nhật nơi bán."); },
+    onSuccess: (data, { id }) => {
+      const previousName = saleLocations.find(location => location.id === id)?.name;
+      setNewSale(current => current.saleLocation === previousName ? { ...current, saleLocation: data.name } : current);
+      setEditingSaleLocation(null);
+      utils.saleLocations.list.invalidate();
+      utils.saleLocations.recent.invalidate();
+      toast.success("Đã cập nhật nơi bán.");
+    },
     onError: (error) => toast.error(error.message),
   });
   const deleteSavedSaleLocation = trpc.saleLocations.delete.useMutation({
@@ -189,11 +199,11 @@ export default function Sales() {
 
   const selectedProduct = inventoryProducts?.find((p: any) => p.id === newSale.productId);
   const saleLocationValue = isAddingSaleLocation ? ADD_SALE_LOCATION_VALUE : getSaleLocationSelectValue(newSale.platform, newSale.saleLocation, saleLocations);
-  // salePrice is TOTAL price for the lot (not per-unit)
-  const totalRevenue = newSale.salePrice;
-  const totalCost = newSale.fee + newSale.shippingFee + newSale.otherCost;
-  const netRevenue = totalRevenue - totalCost;
-  const profit = selectedProduct ? netRevenue - (Number(selectedProduct.buyPrice) * newSale.quantity) : 0;
+  const damagedQuantity = selectedProduct?.damagedQuantity ?? 0;
+  const availableQuantity = newSale.isDamaged ? damagedQuantity : (selectedProduct?.quantity ?? 0) - damagedQuantity;
+  const costBasis = selectedProduct && newSale.quantity <= availableQuantity
+    ? getSaleCostBasis([{ buyPrice: selectedProduct.buyPrice, quantity: newSale.quantity }])
+    : null;
 
   const dateFilteredSales = useMemo(() => filterSalesByDateRange(sales || [], fromDate || undefined, toDate || undefined), [sales, fromDate, toDate]);
 
@@ -257,7 +267,7 @@ export default function Sales() {
           <h1 className="page-title-rgb text-2xl font-bold text-foreground">Bán Hàng</h1>
           <p className="text-muted-foreground text-sm mt-1">Quản lý giao dịch bán hàng</p>
         </div>
-        <div className="flex flex-wrap justify-end gap-2"><ComboSaleDialog products={inventoryProducts ?? []} online={online} onSaved={invalidateAll} />
+        <div className="flex flex-wrap justify-end gap-2"><ComboSaleDialog products={inventoryProducts ?? []} online={online} onSaved={invalidateAll} cachedCost={isOfflineSnapshot} />
         <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
           <DialogTrigger asChild>
             <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
@@ -265,18 +275,18 @@ export default function Sales() {
               <span className="rgb-action-label">Tạo giao dịch bán</span>
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogContent className="grid-cols-1 max-w-lg max-h-[85vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Tạo giao dịch bán</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 mt-4">
               <div className="space-y-2">
                 <Label>Chọn sản phẩm từ kho</Label>
-                <Select value={newSale.productId ? String(newSale.productId) : ""} onValueChange={(v) => setNewSale(p => ({ ...p, productId: parseInt(v) }))}>
-                  <SelectTrigger><SelectValue placeholder="Chọn sản phẩm..." /></SelectTrigger>
-                  <SelectContent>
+                <Select value={newSale.productId ? String(newSale.productId) : ""} onValueChange={(v) => setNewSale(p => ({ ...p, productId: parseInt(v), isDamaged: false }))}>
+                  <SelectTrigger className="w-full *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"><SelectValue placeholder="Chọn sản phẩm..." /></SelectTrigger>
+                  <SelectContent className="max-w-(--radix-select-content-available-width)">
                     {inventoryProducts?.map((p: any) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
+                      <SelectItem key={p.id} value={String(p.id)} className="[overflow-wrap:anywhere]">
                         {p.name} ({p.type}) · SL: {p.quantity} · {formatYen(Number(p.buyPrice))}/SP{p.damagedQuantity > 0 ? ` (${p.damagedQuantity} hỏng)` : ''}
                       </SelectItem>
                     ))}
@@ -284,7 +294,7 @@ export default function Sales() {
                 </Select>
                 {selectedProduct && (
                   <div className="text-xs text-muted-foreground space-y-0.5">
-                    <p>Lô đang chọn: {selectedProduct.quantity} × {formatYen(Number(selectedProduct.buyPrice))}/SP · Tổng vốn {formatYen(Number(selectedProduct.buyPrice) * Number(selectedProduct.quantity || 0))}</p>
+                    <p>Tồn kho: {selectedProduct.quantity} × {formatYen(Number(selectedProduct.buyPrice))}/SP · Tổng vốn {formatYen(Number(selectedProduct.buyPrice) * Number(selectedProduct.quantity || 0))}</p>
                     {selectedProduct.damagedQuantity > 0 && (
                       <p className="text-red-400 flex items-center gap-1">
                         <AlertTriangle className="h-3 w-3" />
@@ -314,17 +324,35 @@ export default function Sales() {
               )}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Số lượng bán</Label>
-                  <Input type="number" min={1} max={newSale.isDamaged ? (selectedProduct?.damagedQuantity || 999) : ((selectedProduct?.quantity || 0) - (selectedProduct?.damagedQuantity || 0)) || 999} value={newSale.quantity} onChange={(e) => setNewSale(p => ({ ...p, quantity: parseInt(e.target.value) || 1 }))} />
+                  <Label htmlFor="new-sale-quantity">Số lượng bán</Label>
+                  <Input id="new-sale-quantity" type="number" min={1} max={availableQuantity || 999} value={newSale.quantity} onChange={(e) => setNewSale(p => ({ ...p, quantity: parseInt(e.target.value) || 1 }))} />
                 </div>
              <div className="space-y-2">
-                  <Label>Tổng giá bán (¥)</Label>
-                  <Input type="number" min={0} value={newSale.salePrice} onChange={(e) => setNewSale(p => ({ ...p, salePrice: parseFloat(e.target.value) || 0 }))} />
+                  <Label htmlFor="new-sale-price">Tổng giá bán (¥)</Label>
+                  <Input id="new-sale-price" type="number" min={0} value={newSale.salePrice} onChange={(e) => setNewSale(p => ({ ...p, salePrice: parseFloat(e.target.value) || 0 }))} />
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Nơi bán</Label>
-                {recentSaleLocations.length > 0 && <div className="flex flex-wrap gap-1.5"><span className="w-full text-xs text-muted-foreground">Dùng gần đây</span>{recentSaleLocations.map((location) => <Button key={`recent-${location.platform}-${location.saleLocation || ""}`} type="button" size="sm" variant="outline" className="h-7 border-sky-400/40 px-2 text-xs text-sky-100 hover:bg-sky-500/15" onClick={() => { setIsAddingSaleLocation(false); setNewSale((current) => ({ ...current, platform: location.platform, saleLocation: location.saleLocation })); }}>{location.saleLocation || PLATFORMS.find((platform) => platform.value === location.platform)?.label || location.name}</Button>)}</div>}
+                <Label htmlFor="new-sale-location">Nơi bán</Label>
+                {recentSaleLocations.length > 0 && (
+                  <div className="flex min-w-0 flex-wrap gap-1.5">
+                    <span className="w-full text-xs text-muted-foreground">Dùng gần đây</span>
+                    {recentSaleLocations.map(location => {
+                      const label = location.saleLocation || PLATFORMS.find(platform => platform.value === location.platform)?.label || location.name;
+                      return (
+                        <Button key={`${location.platform}-${location.saleLocation || ""}`} type="button" size="sm" variant="outline"
+                          className="h-8 min-w-0 max-w-full border-sky-400/40 px-2 text-xs text-sky-100 hover:bg-sky-500/15" title={label}
+                          onClick={() => {
+                            setIsAddingSaleLocation(false);
+                            setNewSale(current => ({ ...current, platform: location.platform, saleLocation: location.saleLocation }));
+                          }}
+                        >
+                          <span className="min-w-0 truncate">{label}</span>
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
                 <Select value={saleLocationValue} onValueChange={(v) => {
                   if (v === ADD_SALE_LOCATION_VALUE) {
                     setIsAddingSaleLocation(true);
@@ -334,48 +362,89 @@ export default function Sales() {
                   setIsAddingSaleLocation(false);
                   setNewSale((current) => ({ ...current, ...resolveSaleLocationSelection(v, saleLocations) }));
                 }}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
+                  <SelectTrigger id="new-sale-location" className="w-full *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"><SelectValue /></SelectTrigger>
+                  <SelectContent className="max-w-(--radix-select-content-available-width)">
                     {PLATFORMS.map(pl => (
                       <SelectItem key={pl.value} value={`platform:${pl.value}`}>{pl.label}</SelectItem>
                     ))}
                     {saleLocations.length > 0 && <div className="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">Nơi bán của bạn</div>}
-                    {saleLocations.map((location: any) => <SelectItem key={location.id} value={`location:${location.id}`}>{location.name}{location.useCount ? ` · ${location.useCount} lần` : ""}</SelectItem>)}
+                    {saleLocations.map(location => <SelectItem key={location.id} value={`location:${location.id}`} className="[overflow-wrap:anywhere]">{location.name}{location.useCount ? ` · ${location.useCount} lần` : ""}</SelectItem>)}
                     <SelectItem value={ADD_SALE_LOCATION_VALUE}>+ Thêm nơi bán</SelectItem>
                   </SelectContent>
                 </Select>
                 {isAddingSaleLocation && <div className="flex gap-2"><Input value={customSaleLocationName} onChange={(event) => setCustomSaleLocationName(event.target.value)} placeholder="Nhập tên nơi bán..." /><Button type="button" variant="outline" className="shrink-0" disabled={!customSaleLocationName.trim() || saveSaleLocation.isPending} onClick={() => saveSaleLocation.mutate({ name: customSaleLocationName.trim() })}>{saveSaleLocation.isPending ? "Đang lưu..." : "Lưu & chọn"}</Button></div>}
-                {saleLocations.length > 0 && <div className="space-y-1 rounded-md border border-amber-400/30 bg-amber-500/5 p-2"><p className="text-xs font-medium text-muted-foreground">Ghim & tần suất nơi bán</p>{saleLocations.map((location: any) => <div key={`pin-${location.id}`} className="flex items-center gap-1"><span className="min-w-0 flex-1 truncate text-xs">{location.name} <span className="text-muted-foreground">· {location.useCount || 0} lần</span></span><Button type="button" size="icon" variant="ghost" className={`h-7 w-7 ${location.isPinned ? "text-amber-300 hover:text-amber-200" : "text-muted-foreground hover:text-amber-200"}`} aria-label={`${location.isPinned ? "Bỏ ghim" : "Ghim"} ${location.name}`} disabled={setSavedSaleLocationPinned.isPending} onClick={() => setSavedSaleLocationPinned.mutate({ id: location.id, isPinned: !Boolean(location.isPinned) })}><Pin className={`h-3.5 w-3.5 ${location.isPinned ? "fill-current" : ""}`} /></Button></div>)}</div>}
-                {saleLocations.length > 0 && <div className="space-y-1 rounded-md border border-border bg-background/40 p-2"><p className="text-xs font-medium text-muted-foreground">Nơi bán tự thêm</p>{saleLocations.map((location: any) => editingSaleLocation?.id === location.id ? <div key={location.id} className="flex gap-1"><Input className="h-8" value={editingSaleLocation?.name ?? ""} onChange={(event) => setEditingSaleLocation((current) => current ? { ...current, name: event.target.value } : current)} /><Button type="button" size="sm" className="h-8" disabled={!(editingSaleLocation?.name ?? "").trim() || updateSavedSaleLocation.isPending} onClick={() => updateSavedSaleLocation.mutate({ id: location.id, name: (editingSaleLocation?.name ?? "").trim() })}>Lưu</Button><Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => setEditingSaleLocation(null)}>Hủy</Button></div> : <div key={location.id} className="flex items-center gap-1"><Button type="button" size="sm" variant="ghost" className="h-7 flex-1 justify-start px-1.5" onClick={() => { setIsAddingSaleLocation(false); setNewSale((current) => ({ ...current, platform: "other", saleLocation: location.name })); }}>{location.name}</Button><Button type="button" size="icon" variant="ghost" className="h-7 w-7" aria-label={`Sửa ${location.name}`} onClick={() => setEditingSaleLocation({ id: location.id, name: location.name })}><Pencil className="h-3.5 w-3.5" /></Button><Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-red-300 hover:text-red-200" aria-label={`Xóa ${location.name}`} onClick={() => setDeleteSaleLocationId(location.id)}><Trash2 className="h-3.5 w-3.5" /></Button></div>)}</div>}
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label>Phí nền tảng (¥)</Label>
-                  <Input type="number" min={0} value={newSale.fee} onChange={(e) => setNewSale(p => ({ ...p, fee: parseFloat(e.target.value) || 0 }))} />
-                </div>
-                <div className="space-y-2">
-                  <Label>Phí ship (¥)</Label>
-                  <Input type="number" min={0} value={newSale.shippingFee} onChange={(e) => setNewSale(p => ({ ...p, shippingFee: parseFloat(e.target.value) || 0 }))} />
-                </div>
-                <div className="space-y-2">
-                  <Label>Chi phí khác (¥)</Label>
-                  <Input type="number" min={0} value={newSale.otherCost} onChange={(e) => setNewSale(p => ({ ...p, otherCost: parseFloat(e.target.value) || 0 }))} />
-                </div>
-              </div>
-            <div className="p-3 bg-secondary/50 rounded-lg space-y-1">
-                {newSale.quantity > 0 && newSale.salePrice > 0 && (
-                  <p className="text-xs text-muted-foreground">Giá bán/SP: {formatYen(Math.round(newSale.salePrice / newSale.quantity))}</p>
+                {saleLocations.length > 0 && (
+                  <Collapsible className="rounded-lg border bg-card/60">
+                    <CollapsibleTrigger asChild>
+                      <Button type="button" variant="ghost" size="sm" className="group/locations w-full justify-between px-3">
+                        Quản lý nơi bán
+                        <ChevronDown className="size-4 text-muted-foreground transition-transform group-data-[state=open]/locations:rotate-180" aria-hidden="true" />
+                      </Button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <ul className="divide-y border-t px-2">
+                        {saleLocations.map(location => (
+                          <li key={location.id} className="flex min-w-0 items-center gap-1 py-1.5">
+                            {editingSaleLocation?.id === location.id ? (
+                              <>
+                                <Input className="h-8 min-w-0 flex-1" aria-label="Tên nơi bán" maxLength={120} value={editingSaleLocation.name}
+                                  onChange={event => setEditingSaleLocation({ id: location.id, name: event.target.value })} />
+                                <Button type="button" size="sm" disabled={!editingSaleLocation.name.trim() || updateSavedSaleLocation.isPending}
+                                  onClick={() => updateSavedSaleLocation.mutate({ id: location.id, name: editingSaleLocation.name.trim() })}>Lưu</Button>
+                                <Button type="button" size="sm" variant="ghost" onClick={() => setEditingSaleLocation(null)}>Hủy</Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button type="button" size="sm" variant="ghost" className="h-auto min-w-0 flex-1 flex-col items-start gap-0.5 px-1.5 text-left" title={location.name}
+                                  onClick={() => {
+                                    setIsAddingSaleLocation(false);
+                                    setNewSale(current => ({ ...current, platform: "other", saleLocation: location.name }));
+                                  }}>
+                                  <span className="w-full truncate">{location.name}</span>
+                                  <span className="text-xs font-normal text-muted-foreground">{location.useCount} lần</span>
+                                </Button>
+                                <Button type="button" size="icon-sm" variant="ghost" className={location.isPinned ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}
+                                  aria-label={`${location.isPinned ? "Bỏ ghim" : "Ghim"} ${location.name}`} aria-pressed={Boolean(location.isPinned)}
+                                  disabled={setSavedSaleLocationPinned.isPending} onClick={() => setSavedSaleLocationPinned.mutate({ id: location.id, isPinned: !Boolean(location.isPinned) })}>
+                                  <Pin className={location.isPinned ? "size-4 fill-current" : "size-4"} aria-hidden="true" />
+                                </Button>
+                                <Button type="button" size="icon-sm" variant="ghost" aria-label={`Sửa ${location.name}`}
+                                  onClick={() => setEditingSaleLocation({ id: location.id, name: location.name })}>
+                                  <Pencil className="size-4" aria-hidden="true" />
+                                </Button>
+                                <Button type="button" size="icon-sm" variant="ghost" className="text-red-700 dark:text-red-300" aria-label={`Xóa ${location.name}`}
+                                  onClick={() => setDeleteSaleLocationId(location.id)}>
+                                  <Trash2 className="size-4" aria-hidden="true" />
+                                </Button>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </CollapsibleContent>
+                  </Collapsible>
                 )}
-                <p className="text-sm text-muted-foreground">Doanh thu: <span className="font-medium text-foreground">{formatYen(totalRevenue)}</span></p>
-                <p className="text-sm text-muted-foreground">Phí: <span className="font-medium text-foreground">{formatYen(-totalCost)}</span></p>
-                <p className="text-sm text-muted-foreground">Thực nhận: <span className="font-medium text-foreground">{formatYen(netRevenue)}</span></p>
-                {selectedProduct && (
-                  <p className="text-sm text-muted-foreground">Giá vốn: <span className="font-medium text-foreground">{formatYen(-(Number(selectedProduct.buyPrice) * newSale.quantity))}</span></p>
-                )}
-                <p className={`text-sm font-bold ${profit >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                  Lợi nhuận: {formatSignedYen(profit)}
-                </p>
               </div>
+              <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="new-sale-fee">Phí sàn (¥)</Label>
+                  <Input id="new-sale-fee" type="number" min={0} value={newSale.fee} onChange={(e) => setNewSale(p => ({ ...p, fee: parseFloat(e.target.value) || 0 }))} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="new-sale-shipping-fee">Phí vận chuyển (¥)</Label>
+                  <Input id="new-sale-shipping-fee" type="number" min={0} value={newSale.shippingFee} onChange={(e) => setNewSale(p => ({ ...p, shippingFee: parseFloat(e.target.value) || 0 }))} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="new-sale-other-cost">Chi phí khác (¥)</Label>
+                  <Input id="new-sale-other-cost" type="number" min={0} value={newSale.otherCost} onChange={(e) => setNewSale(p => ({ ...p, otherCost: parseFloat(e.target.value) || 0 }))} />
+                </div>
+              </div>
+              <SalePricingPreview
+                pricing={{ totalRevenue: newSale.salePrice, fee: newSale.fee, shippingFee: newSale.shippingFee, otherCost: newSale.otherCost }}
+                costBasis={costBasis}
+                quantity={newSale.quantity}
+                cachedCost={isOfflineSnapshot || !online}
+              />
               <div className="space-y-2">
                 <Label>Ghi chú</Label>
                 <Textarea value={newSale.note} onChange={(e) => setNewSale(p => ({ ...p, note: e.target.value }))} placeholder="VD: Bán cho khách quen..." />

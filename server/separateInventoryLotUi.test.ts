@@ -17,7 +17,7 @@ describe("standalone inventory lots", () => {
   it("shows quantity, unit cost, and the calculated lot total", () => {
     expect(productsSource).toContain("{product.quantity} × {formatYen(Number(product.buyPrice))}/{productTypeLabel(product.type)}");
     expect(inventorySource).toContain("{product.quantity} × {formatYen(Number(product.buyPrice))}/{productTypeLabel(product.type)}");
-    expect(salesSource).toContain("Lô đang chọn:");
+    expect(salesSource).toContain("Tồn kho: {selectedProduct.quantity} × {formatYen(Number(selectedProduct.buyPrice))}/SP · Tổng vốn");
   });
 
   it("merges a purchase only when its name, type, and unit price all match", () => {

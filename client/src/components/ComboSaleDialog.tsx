@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SalePricingPreview } from "@/components/SalePricingPreview";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { comboSaleSchema, type ComboSale } from "@shared/comboSale";
 import { formatSignedYen, formatYen } from "@shared/formatYen";
+import { getSaleCostBasis } from "@shared/salePricing";
 
 type Product = { id: number; name: string; quantity: number; damagedQuantity?: number | null; buyPrice: string | number | null };
 const emptyMoney = { total: 0, fee: 0, shippingFee: 0, otherCost: 0 };
@@ -13,7 +15,7 @@ const labels = { total: "Tổng giá bán", fee: "Phí sàn", shippingFee: "Phí
 const blankItems = () => [{ productId: 0, quantity: 1 }, { productId: 0, quantity: 1 }];
 const available = (p: Product) => p.quantity - (p.damagedQuantity ?? 0);
 
-export function ComboSaleDialog({ products, online, onSaved }: { products: Product[]; online: boolean; onSaved: () => void }) {
+export function ComboSaleDialog({ products, online, onSaved, cachedCost = false }: { products: Product[]; online: boolean; onSaved: () => void; cachedCost?: boolean }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(blankItems);
   const [money, setMoney] = useState(emptyMoney);
@@ -27,11 +29,15 @@ export function ComboSaleDialog({ products, online, onSaved }: { products: Produ
     onError: error => toast.error(error.message),
   });
   const input = { requestId, items, platform, ...money };
-  const enough = items.every(item => {
-    const product = products.find(p => p.id === item.productId);
+  const selectedProducts = items.map(item => products.find(product => product.id === item.productId));
+  const enough = items.every((item, index) => {
+    const product = selectedProducts[index];
     return product && item.quantity <= available(product);
   });
-  const cost = items.reduce((sum, item) => sum + Number(products.find(p => p.id === item.productId)?.buyPrice || 0) * item.quantity, 0);
+  const costBasis = enough && comboSaleSchema.shape.items.safeParse(items).success
+    ? getSaleCostBasis(items.map((item, index) => ({ buyPrice: selectedProducts[index]?.buyPrice, quantity: item.quantity })))
+    : null;
+  const { total, ...fees } = money;
   const update = (i: number, patch: Partial<(typeof items)[number]>) => setItems(items.map((item, j) => j === i ? { ...item, ...patch } : item));
   return <Dialog open={open} onOpenChange={next => {
     if (create.isPending) return;
@@ -39,7 +45,7 @@ export function ComboSaleDialog({ products, online, onSaved }: { products: Produ
     setOpen(next);
   }}>
     <DialogTrigger asChild><Button variant="outline" disabled={!online}>Bán combo</Button></DialogTrigger>
-    <DialogContent className="max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>Bán combo nhiều sản phẩm</DialogTitle></DialogHeader>
+    <DialogContent className="grid-cols-1 max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>Bán combo nhiều sản phẩm</DialogTitle></DialogHeader>
       <fieldset disabled={create.isPending} className="space-y-3">
         {items.map((item, i) => <div key={i} className="flex items-end gap-2">
           <label className="min-w-0 flex-1 text-sm">Sản phẩm {i + 1}
@@ -56,7 +62,7 @@ export function ComboSaleDialog({ products, online, onSaved }: { products: Produ
         </select></label>
         <div className="grid grid-cols-2 gap-2">{(Object.keys(labels) as (keyof typeof money)[]).map(key =>
           <label className="text-sm" key={key}>{labels[key]} (¥)<Input type="number" min={0} placeholder="0" value={money[key] || ""} onChange={e => setMoney({...money, [key]:Number(e.target.value)})}/></label>)}</div>
-        <p className="text-sm">Giá vốn {formatYen(cost)} · Lãi dự kiến {formatSignedYen(money.total-cost-money.fee-money.shippingFee-money.otherCost)}</p>
+        <SalePricingPreview pricing={{ totalRevenue: total, ...fees }} costBasis={costBasis} cachedCost={cachedCost || !online} />
         <p className="text-xs text-muted-foreground">Doanh thu và phí được chia cho từng sản phẩm theo số lượng bán.</p>
         <Button disabled={!online || !enough || !comboSaleSchema.safeParse(input).success || create.isPending} onClick={() => create.mutate(input)}>{create.isPending ? "Đang lưu…" : "Lưu đơn combo"}</Button>
       </fieldset>
