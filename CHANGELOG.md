@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.20 — 2026-12-07
+
+Thu gọn phần Quản lý nơi bán trong form tạo đơn lẻ. Ghim, sửa và xóa nằm trên cùng một hàng, với tên dài được rút gọn để các nút luôn nằm trong khung. Các ô phí xếp hai cột trên màn hình hẹp và ba cột khi đủ rộng. Giá hòa vốn nằm đầu bảng dự tính, tiếp theo là thực nhận và lãi dự kiến. `server/transactionLocationQuickAddUi.test.ts` kiểm tra bố cục mới. Tăng bộ đệm giao diện PWA lên v22.
+
 ## 1.2.19 — 2026-12-07
 
 Thêm bảng dự tính cho đơn lẻ và combo trong Bán Hàng. Bảng lấy giá vốn từng sản phẩm từ kho, cộng phí đã nhập để ra tổng giá bán hòa vốn, rồi tính tiền thực nhận và lãi theo giá dự bán. Bản nháp offline dùng dữ liệu kho lưu trên thiết bị. `server/salePricing.test.ts` kiểm tra số tiền, cách làm tròn và kết quả khi chia phí combo. Tăng bộ đệm giao diện PWA lên v21.

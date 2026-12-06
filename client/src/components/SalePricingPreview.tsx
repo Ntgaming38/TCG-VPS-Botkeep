@@ -16,10 +16,10 @@ export function SalePricingPreview({
   const profit = preview?.profit ?? null;
   const profitColor = profit === null || profit === 0 ? "text-foreground" : profit > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400";
   const rows = [
-    { label: "Giá vốn", value: preview?.costBasis, signed: false },
-    { label: "Tổng phí", value: preview?.totalFees, signed: false },
-    { label: "Thực nhận dự kiến", value: preview?.netRevenue, signed: false },
-    { label: "Lãi dự kiến", value: profit, signed: true },
+    { label: "Thực nhận dự kiến", value: preview?.netRevenue, signed: false, amountClass: "text-base font-semibold" },
+    { label: "Lãi dự kiến", value: profit, signed: true, amountClass: `text-base font-semibold ${profitColor}` },
+    { label: "Giá vốn", value: preview?.costBasis, signed: false, amountClass: "font-medium" },
+    { label: "Tổng phí", value: preview?.totalFees, signed: false, amountClass: "font-medium" },
   ];
 
   return (
@@ -28,18 +28,18 @@ export function SalePricingPreview({
       {preview ? (
         <>
           <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-            {rows.map(({ label, value, signed }) => (
+            <div className="col-span-2 min-w-0 rounded-lg bg-muted px-3 py-2">
+              <dt className="text-xs text-muted-foreground">Tổng giá bán hòa vốn</dt>
+              <dd className="text-lg font-bold tabular-nums [overflow-wrap:anywhere]">{preview.breakEven === null ? "—" : formatYen(preview.breakEven)}</dd>
+            </div>
+            {rows.map(({ label, value, signed, amountClass }) => (
               <div key={label} className="min-w-0">
                 <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className={`tabular-nums [overflow-wrap:anywhere] ${signed ? `font-semibold ${profitColor}` : "font-medium"}`}>
+                <dd className={`tabular-nums [overflow-wrap:anywhere] ${amountClass}`}>
                   {value == null ? "—" : signed ? formatSignedYen(value) : formatYen(value)}
                 </dd>
               </div>
             ))}
-            <div className="col-span-2 min-w-0 rounded-lg bg-muted px-3 py-2">
-              <dt className="text-xs text-muted-foreground">Tổng giá bán hòa vốn</dt>
-              <dd className="text-base font-bold tabular-nums [overflow-wrap:anywhere]">{preview.breakEven === null ? "—" : formatYen(preview.breakEven)}</dd>
-            </div>
           </dl>
           {costBasis === null && <p className="text-xs text-muted-foreground">Chọn đủ sản phẩm và số lượng còn trong kho để tính giá hòa vốn.</p>}
           {quantity !== undefined && quantity > 0 && pricing.totalRevenue > 0 && (
