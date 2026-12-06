@@ -4,8 +4,8 @@ import { DollarSign, LayoutDashboard, ShoppingCart, Ticket, Warehouse } from "lu
 import "../styles/lucian-khung-app.css";
 
 /**
- * Thanh điều hướng dưới cho bản điện thoại (chỉ hiện dưới breakpoint md,
- * và DashboardLayout chỉ gắn nó khi isMobile). Dán sát mép dưới màn hình.
+ * Thanh điều hướng dưới cho bố cục điện thoại, gắn theo lựa chọn trong
+ * DashboardLayout. Dán sát mép dưới màn hình.
  * Trình bày theo Lucian #041 (bản demo khung app đã duyệt): bong bóng đỏ
  * nổi lên trên tab đang mở, mép trên của thanh lõm xuống theo bong bóng
  * và trượt theo lò xo; chỉ tab đang mở mới hiện chữ. Các tab vẫn là link
@@ -92,7 +92,7 @@ export default function MobileTabBar({ chyusenUnreadCount = 0 }: { chyusenUnread
     <nav
       ref={rootRef}
       aria-label="Điều hướng nhanh"
-      className={`mobile-tabbar fixed inset-x-0 bottom-0 z-50 border-t border-white/10 md:hidden ux u041 lx-khung${activeIndex < 0 ? " u041-idle" : ""}`}
+      className={`mobile-tabbar fixed inset-x-0 bottom-0 z-50 border-t border-white/10 ux u041 lx-khung${activeIndex < 0 ? " u041-idle" : ""}`}
     >
       <span className="u041-shadow" aria-hidden="true" />
       <div className="u041-bar" aria-hidden="true" />

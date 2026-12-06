@@ -16,11 +16,11 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { startLogin } from "@/const";
-import { useIsMobile } from "@/hooks/useMobile";
+import { DEVICE_LAYOUT_STORAGE_KEY, parseDeviceLayout, type DeviceLayout } from "@/lib/deviceLayout";
+import { DeviceLayoutMenu } from "./DeviceLayoutMenu";
 import MobileTabBar from "./MobileTabBar";
 import { SidebarAIAssistant } from "./SidebarAIAssistant";
 import { AccountContext } from "@/lib/accountContext";
@@ -94,7 +94,23 @@ export default function DashboardLayout({
     const saved = localStorage.getItem(SIDEBAR_WIDTH_KEY);
     return saved ? parseInt(saved, 10) : DEFAULT_WIDTH;
   });
+  const [layoutMode, setLayoutMode] = useState<DeviceLayout>(() => {
+    try {
+      return parseDeviceLayout(localStorage.getItem(DEVICE_LAYOUT_STORAGE_KEY));
+    } catch {
+      return "auto";
+    }
+  });
   const { loading, user } = useAuth();
+
+  function changeLayoutMode(mode: DeviceLayout) {
+    setLayoutMode(mode);
+    try {
+      localStorage.setItem(DEVICE_LAYOUT_STORAGE_KEY, mode);
+    } catch {
+      // The current view still works when browser storage is unavailable.
+    }
+  }
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_WIDTH_KEY, sidebarWidth.toString());
@@ -136,8 +152,8 @@ export default function DashboardLayout({
 
   return (
     <AccountContext.Provider key={user.id} value={user.id}>
-      <SidebarProvider style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
-        <DashboardLayoutContent setSidebarWidth={setSidebarWidth}>
+      <SidebarProvider layoutMode={layoutMode} style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}>
+        <DashboardLayoutContent setSidebarWidth={setSidebarWidth} layoutMode={layoutMode} onLayoutChange={changeLayoutMode}>
           {children}
         </DashboardLayoutContent>
       </SidebarProvider>
@@ -148,15 +164,24 @@ export default function DashboardLayout({
 function DashboardLayoutContent({
   children,
   setSidebarWidth,
+  layoutMode,
+  onLayoutChange,
 }: {
   children: React.ReactNode;
   setSidebarWidth: (width: number) => void;
+  layoutMode: DeviceLayout;
+  onLayoutChange: (mode: DeviceLayout) => void;
 }) {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [location, setLocation] = useLocation();
-  const { state, toggleSidebar, openMobile, setOpenMobile } = useSidebar();
-  const isCollapsed = state === "collapsed";
+  const { state, toggleSidebar, openMobile, setOpenMobile, isMobile, usesSheet } = useSidebar();
+  const isCollapsed = !usesSheet && state === "collapsed";
+  const sidebarExpanded = usesSheet ? openMobile : !isCollapsed;
+  const MenuIcon = usesSheet ? PanelLeft : isCollapsed ? ChevronRight : ChevronLeft;
+  const menuLabel = usesSheet
+    ? (openMobile ? "Đóng menu" : "Mở menu")
+    : (isCollapsed ? "Mở rộng thanh bên" : "Thu gọn thanh bên");
   const [isResizing, setIsResizing] = useState(false);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
@@ -167,7 +192,6 @@ function DashboardLayoutContent({
   const knownUnreadChyusenIdsRef = useRef<Set<number> | null>(null);
   const activeMenuItem = menuItems.find(item => isMenuItemActive(location, item.path));
   const activeMenuIndex = menuItems.findIndex(item => isMenuItemActive(location, item.path));
-  const isMobile = useIsMobile();
   const { data: chyusenNotifications = [] } = trpc.chyusen.notifications.useQuery(undefined, { staleTime: 60_000, refetchInterval: 60_000 });
   const { data: chyusenNotificationSettings } = trpc.chyusen.notificationSettings.useQuery(undefined, { staleTime: 60_000 });
   const unreadChyusenCount = getUnreadChyusenCount(chyusenNotifications);
@@ -188,11 +212,11 @@ function DashboardLayoutContent({
   }, [chyusenNotificationSettings?.soundNewEnabled, chyusenNotificationSettings?.soundUrgentEnabled, chyusenNotifications]);
 
   useEffect(() => {
-    if (isCollapsed) setIsResizing(false);
-  }, [isCollapsed]);
+    if (isCollapsed || usesSheet) setIsResizing(false);
+  }, [isCollapsed, usesSheet]);
 
   useEffect(() => {
-    if (!isMobile || openMobile) return;
+    if (!usesSheet || openMobile) return;
     let touchStart: { x: number; y: number } | null = null;
 
     const onTouchStart = (event: TouchEvent) => {
@@ -214,10 +238,10 @@ function DashboardLayoutContent({
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchend", onTouchEnd);
     };
-  }, [isMobile, openMobile, setOpenMobile]);
+  }, [usesSheet, openMobile, setOpenMobile]);
 
   useEffect(() => {
-    if (!isMobile || isRefreshing || openMobile) return;
+    if (!usesSheet || isRefreshing || openMobile) return;
     const getScrollTop = () => document.scrollingElement?.scrollTop ?? window.scrollY;
     const onTouchStart = (event: TouchEvent) => {
       const touch = event.touches[0];
@@ -253,7 +277,7 @@ function DashboardLayoutContent({
       window.removeEventListener("touchmove", onTouchMove);
       window.removeEventListener("touchend", onTouchEnd);
     };
-  }, [isMobile, isRefreshing, openMobile]);
+  }, [usesSheet, isRefreshing, openMobile]);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -362,7 +386,10 @@ function DashboardLayoutContent({
                   <SidebarMenuItem key={item.path}>
                     <SidebarMenuButton
                       isActive={isActive}
-                      onClick={() => setLocation(item.path)}
+                      onClick={() => {
+                        setOpenMobile(false);
+                        setLocation(item.path);
+                      }}
                       tooltip={item.label}
                       className={`h-[38px] rounded-xl transition-all font-normal ${isActive ? "glass-active-item" : "hover:bg-white/5 hover:text-primary"}`}
                     >
@@ -397,53 +424,45 @@ function DashboardLayoutContent({
             <SupportDialog open={supportOpen} onOpenChange={setSupportOpen} />
           </SidebarFooter>
         </Sidebar>
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={isCollapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
-          title={isCollapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
-          className="absolute right-[-13px] top-[26px] z-50 hidden h-[29px] w-[29px] sidebar-collapse-btn items-center justify-center rounded-full border border-white/25 bg-[#2a2c34]/80 text-white shadow-[0_8px_20px_rgba(0,0,0,0.5)] backdrop-blur-md transition-colors hover:bg-[#2a2c34] focus:outline-none md:flex"
-        >
-          {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-        </button>
-        <div
-          className={`absolute top-0 right-1 w-1 h-full cursor-col-resize hover:bg-primary/20 transition-colors ${isCollapsed ? "hidden" : ""}`}
-          onMouseDown={() => { if (!isCollapsed) setIsResizing(true); }}
-          style={{ zIndex: 50 }}
-        />
+        {!usesSheet && !isCollapsed && <div
+          className="absolute top-0 right-1 z-50 h-full w-1 cursor-col-resize transition-colors hover:bg-primary/20"
+          onMouseDown={() => setIsResizing(true)}
+        />}
       </div>
 
-      <SidebarInset>
-        {isMobile && (pullDistance > 0 || isRefreshing) && <div className="ptr-indicator fixed left-1/2 z-[60] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1.5 text-xs font-medium text-primary shadow-lg backdrop-blur"><RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />{isRefreshing ? "Đang làm mới..." : pullDistance >= 72 ? "Thả để làm mới" : "Kéo xuống để làm mới"}</div>}
-        <div className="app-topbar sticky top-0 z-40 flex min-h-14 items-center justify-between border-b border-white/10 bg-background/80 shadow-[0_12px_32px_rgba(0,0,0,0.32)] backdrop-blur-xl backdrop-saturate-150">
-          <div className="flex items-center gap-2 sidebar-mobile-trigger left-0">
+      <SidebarInset className="min-w-0">
+        {usesSheet && (pullDistance > 0 || isRefreshing) && <div className="ptr-indicator fixed left-1/2 z-[60] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1.5 text-xs font-medium text-primary shadow-lg backdrop-blur"><RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />{isRefreshing ? "Đang làm mới..." : pullDistance >= 72 ? "Thả để làm mới" : "Kéo xuống để làm mới"}</div>}
+        <div className="app-topbar sticky top-0 z-40 flex min-h-14 items-center justify-between gap-2 border-b border-white/10 bg-background/80 shadow-[0_12px_32px_rgba(0,0,0,0.32)] backdrop-blur-xl backdrop-saturate-150">
+          <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={toggleSidebar}
-              aria-label="Mở menu"
-              className="flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-xl bg-sidebar-accent/15 shadow-sm transition-colors hover:bg-sidebar-accent/25"
+              aria-label={menuLabel}
+              aria-expanded={sidebarExpanded}
+              title={menuLabel}
+              className={`flex shrink-0 items-center justify-center rounded-xl bg-sidebar-accent/15 shadow-sm transition-colors hover:bg-sidebar-accent/25 focus-visible:ring-2 focus-visible:ring-ring ${usesSheet ? "size-11" : "sidebar-collapse-btn size-9 border border-white/15"}`}
             >
-              <PanelLeft className="h-5 w-5" />
+              <MenuIcon className={usesSheet ? "size-5" : "size-4"} aria-hidden="true" />
             </button>
-            <span className="text-sm font-medium text-foreground">
-              {activeMenuItem?.label ?? "Menu"}
+            <span className={`truncate text-sm font-medium ${isMobile ? "text-foreground" : "text-muted-foreground"}`} title={activeMenuItem?.label}>
+              {activeMenuItem?.label ?? "TCG Manager"}
             </span>
           </div>
-          <span className="sidebar-desktop-label text-sm font-medium text-muted-foreground">{activeMenuItem?.label ?? "TCG Manager"}</span>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <DeviceLayoutMenu value={layoutMode} onChange={onLayoutChange} />
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === "dark" ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"}
               title={theme === "dark" ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"}
-              className="flex h-12 w-12 min-h-12 min-w-12 items-center justify-center rounded-xl bg-sidebar-accent/15 shadow-sm transition-colors hover:bg-sidebar-accent/25"
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sidebar-accent/15 shadow-sm transition-colors hover:bg-sidebar-accent/25 focus-visible:ring-2 focus-visible:ring-ring"
             >
               {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </button>
             <NotificationCenter />
           </div>
         </div>
-        <main className="flex-1 px-4 pb-28 pt-4 md:p-6">{children}</main>
+        <div className={`flex-1 px-4 pt-4 ${isMobile ? "pb-[calc(7rem+env(safe-area-inset-bottom,0px))]" : "pb-4 md:p-6"}`}>{children}</div>
       </SidebarInset>
       {isMobile && <MobileTabBar chyusenUnreadCount={unreadChyusenCount} />}
     </>

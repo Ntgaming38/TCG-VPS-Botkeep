@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.16 — 2026-12-06
+
+Thêm nút chọn bố cục cạnh nút sáng/tối. Có ba lựa chọn Tự động, Điện thoại và Máy tính, lưu theo trình duyệt. Bố cục Điện thoại dùng thanh tab dưới và menu mở phủ. Bố cục Máy tính dùng thanh bên cố định khi đủ rộng, tự mở phủ trên màn hình hẹp để dành chỗ cho nội dung. Dùng một nút menu ở mọi kích thước và đóng menu phủ sau khi chọn trang. `server/deviceLayout.test.ts` kiểm tra cách chọn bố cục; các test `server/mobileUiUpgrade.test.ts` và `server/floatingBarsFit.test.ts` kiểm tra thanh tab cùng khoảng trống phía dưới. Tăng bộ đệm giao diện PWA lên v18.
+
 ## 1.2.15 — 2026-12-06
 
 Sửa phần đầu bảng mở từ nút chuông có thể bị che khi không gian hiển thị trên iPhone bị thu hẹp. Bảng dùng vùng an toàn của màn hình, kể cả khi mở từ màn hình chính, và chỉ cuộn danh sách để giữ tiêu đề cùng nút “Xem tất cả” trong khung. `server/notificationCenterSafeArea.test.ts` kiểm tra khung vùng an toàn và vùng cuộn. Tăng bộ đệm giao diện PWA lên v17.

@@ -18,6 +18,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/useMobile";
+import { resolveDeviceLayout, type DeviceLayout } from "@/lib/deviceLayout";
 import { cn } from "@/lib/utils";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, VariantProps } from "class-variance-authority";
@@ -38,6 +39,7 @@ type SidebarContextProps = {
   openMobile: boolean;
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
+  usesSheet: boolean;
   toggleSidebar: () => void;
 };
 
@@ -54,6 +56,7 @@ function useSidebar() {
 
 function SidebarProvider({
   defaultOpen = true,
+  layoutMode = "auto",
   open: openProp,
   onOpenChange: setOpenProp,
   className,
@@ -62,11 +65,17 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean;
+  layoutMode?: DeviceLayout;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const isMobile = useIsMobile();
+  const isNarrowScreen = useIsMobile();
+  const { isMobile, usesSheet } = resolveDeviceLayout(layoutMode, isNarrowScreen);
   const [openMobile, setOpenMobile] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!usesSheet) setOpenMobile(false);
+  }, [usesSheet]);
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -89,8 +98,8 @@ function SidebarProvider({
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
-    return isMobile ? setOpenMobile(open => !open) : setOpen(open => !open);
-  }, [isMobile, setOpen, setOpenMobile]);
+    return usesSheet ? setOpenMobile(open => !open) : setOpen(open => !open);
+  }, [usesSheet, setOpen]);
 
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
@@ -118,11 +127,12 @@ function SidebarProvider({
       open,
       setOpen,
       isMobile,
+      usesSheet,
       openMobile,
       setOpenMobile,
       toggleSidebar,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
+    [state, open, setOpen, isMobile, usesSheet, openMobile, toggleSidebar]
   );
 
   return (
@@ -164,7 +174,7 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none";
   disableTransition?: boolean;
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { usesSheet, state, openMobile, setOpenMobile } = useSidebar();
 
   if (collapsible === "none") {
     return (
@@ -181,7 +191,7 @@ function Sidebar({
     );
   }
 
-  if (isMobile) {
+  if (usesSheet) {
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
         <SheetContent
@@ -208,7 +218,7 @@ function Sidebar({
 
   return (
     <div
-      className="group peer text-sidebar-foreground hidden md:block"
+      className="group peer text-sidebar-foreground"
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-variant={variant}
@@ -233,7 +243,7 @@ function Sidebar({
       <div
         data-slot="sidebar-container"
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) md:flex pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]",
+          "fixed inset-y-0 z-10 flex h-svh w-(--sidebar-width) pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]",
           disableTransition
             ? "transition-none"
             : "transition-[left,right,width] duration-200 ease-linear",
@@ -516,7 +526,7 @@ function SidebarMenuButton({
   tooltip?: string | React.ComponentProps<typeof TooltipContent>;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const Comp = asChild ? Slot : "button";
-  const { isMobile, state } = useSidebar();
+  const { usesSheet, state } = useSidebar();
 
   const button = (
     <Comp
@@ -545,7 +555,7 @@ function SidebarMenuButton({
       <TooltipContent
         side="right"
         align="center"
-        hidden={state !== "collapsed" || isMobile}
+        hidden={state !== "collapsed" || usesSheet}
         {...tooltip}
       />
     </Tooltip>

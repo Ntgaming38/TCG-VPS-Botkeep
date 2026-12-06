@@ -158,7 +158,7 @@
   width: 100%;
   height: 148px;
   /* No position/display here on purpose: the app host (MobileTabBar) carries
-     Tailwind's `fixed` + `md:hidden`, and unlayered CSS beats Tailwind's
+     Tailwind's `fixed` class, and unlayered CSS beats Tailwind's
      layered utilities — a `position: relative` here once demoted the tab bar
      to an in-flow flex item of the sidebar wrapper and crushed the page
      content to ~0 width (fixed in 1.2.11). All .u041 children are absolutely

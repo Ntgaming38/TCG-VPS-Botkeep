@@ -747,32 +747,6 @@
   .profit-negative-amount { animation: none; }
 }
 
-/* Đảm bảo nút hamburger luôn xuất hiện trên mobile, kể cả iPhone PWA standalone mode. */
-.sidebar-mobile-trigger {
-  display: flex !important;
-}
-
-/* Ẩn nút trên desktop (>=768px) để giữ nguyên giao diện hiện có */
-@media (min-width: 768px) {
-  .sidebar-mobile-trigger {
-    display: none !important;
-  }
-}
-
-/* Đảm bảo nút hiển thị trên mobile (≤768px) */
-@media (max-width: 768px) {
-  .sidebar-mobile-trigger {
-    display: flex !important;
-  }
-}
-
-/* Ẩn label "TCG Manager" trên mobile vì .sidebar-mobile-trigger đã hiển thị label menu */
-@media (max-width: 768px) {
-  .sidebar-desktop-label {
-    display: none !important;
-  }
-}
-
 /* ===== Glassy Sidebar (bản A3) — unlayered để thắng các utility của sidebar/shadcn ===== */
 
 /* Lớp ánh sáng nền rất nhẹ phía sau layout; kính cần lớp này để thấy độ mờ,
