@@ -6,11 +6,7 @@ export default function SupportFloatingButton() {
 
   return (
     <>
-      {/* Nút bấm tròn nổi ở góc dưới màn hình — tính Safe Area cho iPhone notch/home bar */}
-      <div
-        className="fixed right-4 sm:right-6 z-40"
-        style={{ bottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
-      >
+      <div className="support-floating fixed right-4 z-40 sm:right-6">
         <button
           onClick={() => setOpen(true)}
           aria-label="Liên hệ hỗ trợ"

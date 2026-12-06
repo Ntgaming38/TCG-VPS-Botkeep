@@ -8,6 +8,8 @@ function readClientFile(path: string): string {
 const css = readClientFile("index.css");
 const layout = readClientFile("components/DashboardLayout.tsx");
 const tabBar = readClientFile("components/MobileTabBar.tsx");
+const tabBarStyles = readClientFile("styles/lucian-khung-app.css");
+const support = readClientFile("components/SupportFloatingButton.tsx");
 
 function lineWith(source: string, marker: string): string {
   return source.split("\n").find((line) => line.includes(marker)) ?? "";
@@ -46,7 +48,16 @@ describe("top and bottom bars sit flush with the phone screen edges", () => {
     expect(css).toContain(".mobile-tabbar {");
     expect(css).toContain("max(1rem, env(safe-area-inset-left, 0px))");
     expect(css).toContain("max(0.5rem, env(safe-area-inset-left, 0px))");
-    expect(css).toContain("padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px)");
+    expect(css).toContain("--mobile-tabbar-bottom-padding: calc(env(safe-area-inset-bottom, 0px) + 6px)");
+    expect(css).toContain("padding-bottom: var(--mobile-tabbar-bottom-padding)");
+  });
+
+  it("keeps the support button above the tab bar and active bubble whenever the bar is mounted", () => {
+    expect(support).toContain('className="support-floating fixed');
+    expect(css).toMatch(/\.support-floating \{\s*bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+ 1rem\)/);
+    expect(css).toMatch(/#root:has\(\.mobile-tabbar\) \.support-floating \{\s*bottom: calc\(var\(--mobile-tabbar-body-height\) \+ var\(--mobile-tabbar-bottom-padding\) \+ var\(--mobile-tabbar-bubble-rise\) \+ 1rem\)/);
+    expect(tabBarStyles).toContain("height: calc(var(--mobile-tabbar-body-height) + var(--mobile-tabbar-bottom-padding))");
+    expect(tabBarStyles).toContain("top: calc(-1 * var(--mobile-tabbar-bubble-rise))");
   });
 
   it("topbar horizontal padding grows to match the desktop content padding", () => {
