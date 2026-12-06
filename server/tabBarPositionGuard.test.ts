@@ -39,7 +39,7 @@ describe("Mobile tab bar positioning guard", () => {
     expect(block).not.toMatch(/position\s*:/);
   });
 
-  it(".u041 root rule sets no display (would override `md:hidden`)", () => {
+  it(".u041 root rule leaves display to its host", () => {
     const block = cssBlock(khungCss, ".u041");
     expect(block).not.toMatch(/display\s*:/);
   });

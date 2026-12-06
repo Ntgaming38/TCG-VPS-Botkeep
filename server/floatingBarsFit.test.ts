@@ -51,7 +51,7 @@ describe("top and bottom bars sit flush with the phone screen edges", () => {
 
   it("topbar horizontal padding grows to match the desktop content padding", () => {
     expect(css).toContain("padding-left: 1.5rem");
-    expect(layout).toContain('<main className="flex-1 px-4 pb-28 pt-4 md:p-6">');
+    expect(layout).toContain('"pb-4 md:p-6"');
   });
 
   it("page can never be stretched sideways past the phone frame", () => {

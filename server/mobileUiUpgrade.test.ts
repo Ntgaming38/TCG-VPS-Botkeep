@@ -27,10 +27,10 @@ describe("Mobile bottom tab bar", () => {
     expect(tabBar).toContain("bg-red-500");
   });
 
-  it("highlights the active tab with the sliding bubble and hides on desktop", () => {
+  it("highlights the active tab without hiding the phone layout on wide viewports", () => {
     expect(tabBar).toContain('className="u041-bub"');
     expect(tabBar).toContain('aria-current={active ? "page" : undefined}');
-    expect(tabBar).toContain("md:hidden");
+    expect(tabBar).not.toContain("md:hidden");
   });
 
   it("is mounted by the layout with the layout's unread Chyusen count", () => {
@@ -41,7 +41,7 @@ describe("Mobile bottom tab bar", () => {
 
   it("reserves bottom space on mobile so content is not hidden behind the bar", () => {
     const layout = readClientFile("components/DashboardLayout.tsx");
-    expect(layout).toContain("pb-28");
+    expect(layout).toContain('isMobile ? "pb-[calc(7rem+env(safe-area-inset-bottom,0px))]"');
   });
 });
 

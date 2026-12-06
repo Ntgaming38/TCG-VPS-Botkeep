@@ -1,33 +1,72 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  CircleAlert,
+  PackageOpen,
+  Pencil,
+  Plus,
+  Search,
+  Truck,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { trpc } from "@/lib/trpc";
-import { groupShippingOrders, shipmentLabels, type Shipment } from "@shared/shipping";
-import "../styles/lucian-hang-dang-giao.css";
+import {
+  groupShippingOrders,
+  shipmentLabels,
+  type Shipment,
+} from "@shared/shipping";
+import "../styles/shipping.css";
 
 type Order = ReturnType<typeof groupShippingOrders>[number];
 type Status = Shipment["status"];
+type Filter = Status | "all";
 type Fields = Omit<Shipment, "updatedAt">;
-const emptyFields: Fields = { status: "pending", carrier: "", trackingNumber: "", sendBy: null };
+
+const emptyFields: Fields = {
+  status: "pending",
+  carrier: "",
+  trackingNumber: "",
+  sendBy: null,
+};
 const statuses = Object.keys(shipmentLabels) as Status[];
-const orderName = (order: Order) => order.lines.map(line => (line.productName || "Sản phẩm") + " × " + line.quantity).join(", ");
+const filters = ["all", ...statuses] as const;
+const orderName = (order: Order) =>
+  order.lines
+    .map(line => (line.productName || "Sản phẩm") + " × " + line.quantity)
+    .join(", ");
 
 export default function Shipping() {
   const sales = trpc.sales.list.useQuery({});
   const utils = trpc.useUtils();
-  const orders = useMemo(() => groupShippingOrders(sales.data ?? []), [sales.data]);
-  const [filter, setFilter] = useState<Status | "all">("all");
+  const orders = useMemo(
+    () => groupShippingOrders(sales.data ?? []),
+    [sales.data]
+  );
+  const [filter, setFilter] = useState<Filter>("all");
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Order | null>(null);
   const [fields, setFields] = useState<Fields>(emptyFields);
-  const shortcut = useRef(new URLSearchParams(window.location.search).get("don"));
+  const shortcut = useRef(
+    new URLSearchParams(window.location.search).get("don")
+  );
+
   function edit(order: Order) {
     setEditing(order);
     setFields(order.shipment ?? emptyFields);
   }
+
   useEffect(() => {
     if (!sales.isSuccess || !shortcut.current) return;
     const id = Number(shortcut.current);
@@ -36,6 +75,7 @@ export default function Shipping() {
     if (order) edit(order);
     else toast.error("Không tìm thấy đơn bán.");
   }, [sales.isSuccess, orders]);
+
   const save = trpc.sales.saveShipment.useMutation({
     onSuccess: () => {
       void utils.sales.list.invalidate();
@@ -46,123 +86,339 @@ export default function Shipping() {
       setSearch("");
       toast.success("Đã lưu thông tin giao hàng.");
     },
-    onError: error => { toast.error(error.message); void sales.refetch(); },
+    onError: error => {
+      toast.error(error.message);
+      void sales.refetch();
+    },
   });
-  /* Lucian #039: sliding pill filter tabs — pill position follows the
-     selected tab; arrow keys move the selection like the element does. */
-  const tabDefs = (["all", ...statuses] as const).map(s => ({
-    key: s,
-    label: s === "all" ? "Tất cả" : shipmentLabels[s],
-    count: orders.filter(o => o.shipment && (s === "all" || o.shipment.status === s)).length,
-  }));
-  const activeTab = tabDefs.findIndex(t => t.key === filter);
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const pillRef = useRef<HTMLSpanElement | null>(null);
-  const placePillRef = useRef(() => {});
-  placePillRef.current = () => {
-    const btn = tabRefs.current[activeTab];
-    const pill = pillRef.current;
-    if (!btn || !pill) return;
-    pill.style.setProperty("--x", `${btn.offsetLeft}px`);
-    pill.style.setProperty("--w", `${btn.offsetWidth}px`);
-  };
-  useLayoutEffect(() => { placePillRef.current(); });
-  useEffect(() => {
-    const onResize = () => placePillRef.current();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Tokyo" });
+
+  const counts = { all: 0, pending: 0, shipped: 0, delivered: 0 };
+  for (const { shipment } of orders) {
+    if (shipment) {
+      counts.all++;
+      counts[shipment.status]++;
+    }
+  }
+
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "Asia/Tokyo",
+  });
   const normalized = search.trim().toLocaleLowerCase();
   const visible = orders.filter(order => {
     if (adding ? !!order.shipment : !order.shipment) return false;
-    if (!adding && filter !== "all" && filter !== order.shipment?.status) return false;
-    return [order.key, ...order.lines.map(line => String(line.id)), orderName(order), order.shipment?.trackingNumber].join(" ").toLocaleLowerCase().includes(normalized);
+    if (!adding && filter !== "all" && filter !== order.shipment?.status)
+      return false;
+    return [
+      order.key,
+      ...order.lines.map(line => String(line.id)),
+      orderName(order),
+      order.shipment?.trackingNumber,
+    ]
+      .join(" ")
+      .toLocaleLowerCase()
+      .includes(normalized);
   });
-  return <main className="lx-hang-dang-giao mx-auto max-w-3xl space-y-4 p-4">
-    <h1 className="page-title-rgb text-2xl font-bold">Quản lý hàng đang giao</h1>
-    <Button variant={adding ? "outline" : "default"} onClick={() => { setAdding(!adding); setSearch(""); }}>
-      {adding ? "Quay lại danh sách giao hàng" : "Thêm đơn giao hàng"}
-    </Button>
-    {adding ? <p>Chọn đơn bán cần giao.</p> : <div className="ux u039">
-      <div
-        className="u039-tabs"
-        role="tablist"
-        aria-label="Lọc trạng thái giao hàng"
-        onKeyDown={e => {
-          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-          e.preventDefault();
-          const d = e.key === "ArrowRight" ? 1 : -1;
-          const next = (activeTab + d + tabDefs.length) % tabDefs.length;
-          setFilter(tabDefs[next].key);
-          tabRefs.current[next]?.focus();
+
+  const searchField = (
+    <div className="relative">
+      <Search
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        aria-label="Tìm đơn"
+        placeholder="Tên, mã đơn, mã vận đơn"
+        className="h-11 rounded-xl bg-card pl-9"
+        value={search}
+        onChange={event => setSearch(event.target.value)}
+      />
+    </div>
+  );
+
+  let results;
+  if (sales.isLoading) {
+    results = (
+      <div className="grid gap-3" role="status">
+        <span className="sr-only">Đang tải đơn bán…</span>
+        <Skeleton className="h-32 w-full rounded-2xl" />
+        <Skeleton className="h-32 w-full rounded-2xl" />
+      </div>
+    );
+  } else if (sales.isError) {
+    results = (
+      <div className="grid justify-items-center gap-3 rounded-2xl border bg-card p-6 text-center">
+        <p role="alert">Không tải được danh sách đơn bán.</p>
+        <Button variant="outline" onClick={() => sales.refetch()}>
+          Tải lại danh sách
+        </Button>
+      </div>
+    );
+  } else if (visible.length === 0) {
+    results = (
+      <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed bg-card px-4 py-10 text-center">
+        <PackageOpen
+          aria-hidden="true"
+          className="size-8 text-muted-foreground"
+        />
+        <p className="text-sm font-medium">
+          {normalized
+            ? "Không tìm thấy đơn phù hợp."
+            : adding
+              ? "Không còn đơn bán để thêm."
+              : filter !== "all"
+                ? "Chưa có đơn ở trạng thái này."
+                : "Chưa có đơn giao hàng."}
+        </p>
+      </div>
+    );
+  } else {
+    results = (
+      <div className="grid gap-3">
+        {visible.map(order => {
+          const { shipment } = order;
+          const overdue =
+            shipment?.status === "pending" &&
+            shipment.sendBy &&
+            shipment.sendBy < today;
+          return (
+            <article
+              key={order.key}
+              className="min-w-0 rounded-2xl border bg-card p-4 text-card-foreground shadow-xs sm:p-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {order.combo ? "Đơn combo" : "Đơn bán"} #{order.lines[0].id}
+                </p>
+                {shipment && (
+                  <span
+                    className="shipping-status"
+                    data-status={shipment.status}
+                  >
+                    {shipmentLabels[shipment.status]}
+                  </span>
+                )}
+              </div>
+              <h2 className="mt-2 font-semibold [overflow-wrap:anywhere]">
+                {orderName(order)}
+              </h2>
+              {shipment &&
+                (shipment.sendBy ||
+                  shipment.carrier ||
+                  shipment.trackingNumber) && (
+                  <dl className="mt-3 grid grid-cols-2 gap-3 rounded-xl bg-muted/65 px-3 py-3 text-sm sm:grid-cols-3">
+                    {shipment.sendBy && (
+                      <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">
+                          Hạn gửi
+                        </dt>
+                        <dd className="mt-0.5 font-medium">
+                          <time dateTime={shipment.sendBy}>
+                            {shipment.sendBy}
+                          </time>
+                        </dd>
+                      </div>
+                    )}
+                    {shipment.carrier && (
+                      <div className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">
+                          Đơn vị vận chuyển
+                        </dt>
+                        <dd className="mt-0.5 font-medium [overflow-wrap:anywhere]">
+                          {shipment.carrier}
+                        </dd>
+                      </div>
+                    )}
+                    {shipment.trackingNumber && (
+                      <div className="col-span-2 min-w-0 sm:col-span-1">
+                        <dt className="text-xs text-muted-foreground">
+                          Mã vận đơn
+                        </dt>
+                        <dd className="mt-0.5 font-medium [overflow-wrap:anywhere]">
+                          {shipment.trackingNumber}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                )}
+              <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                {overdue && (
+                  <span className="shipping-overdue mr-auto inline-flex items-center gap-1.5 text-xs font-semibold">
+                    <CircleAlert aria-hidden="true" className="size-4" />
+                    Quá hạn gửi
+                  </span>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-9 rounded-lg"
+                  onClick={() => edit(order)}
+                >
+                  {adding ? (
+                    <Plus aria-hidden="true" />
+                  ) : (
+                    <Pencil aria-hidden="true" />
+                  )}
+                  {adding ? "Chọn đơn" : "Cập nhật"}
+                </Button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <section
+      aria-labelledby="shipping-title"
+      className="shipping-page mx-auto w-full max-w-4xl space-y-4 px-4 py-5 sm:space-y-5 sm:px-6 sm:py-7"
+    >
+      <header className="shipping-header flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="shipping-header-icon grid size-10 shrink-0 place-items-center rounded-xl">
+            <Truck aria-hidden="true" className="size-5" />
+          </span>
+          <h1
+            id="shipping-title"
+            className="page-title-rgb text-xl leading-tight font-bold sm:text-2xl"
+          >
+            Quản lý hàng đang giao
+          </h1>
+        </div>
+        <Button
+          className="h-10 w-full rounded-xl sm:w-auto"
+          variant={adding ? "outline" : "default"}
+          onClick={() => {
+            setAdding(!adding);
+            setSearch("");
+          }}
+        >
+          {adding ? (
+            <ArrowLeft aria-hidden="true" />
+          ) : (
+            <Plus aria-hidden="true" />
+          )}
+          {adding ? "Quay lại danh sách giao hàng" : "Thêm đơn giao hàng"}
+        </Button>
+      </header>
+
+      {adding ? (
+        <section className="space-y-3" aria-labelledby="shipping-add-title">
+          <h2 id="shipping-add-title" className="text-sm font-semibold">
+            Chọn đơn bán cần giao
+          </h2>
+          {searchField}
+          {results}
+        </section>
+      ) : (
+        <Tabs
+          value={filter}
+          onValueChange={value => setFilter(value as Filter)}
+          className="gap-3"
+        >
+          <TabsList
+            className="shipping-filters"
+            aria-label="Lọc trạng thái giao hàng"
+          >
+            {filters.map(key => (
+              <TabsTrigger key={key} value={key} className="shipping-filter">
+                <span>{key === "all" ? "Tất cả" : shipmentLabels[key]}</span>
+                <span className="shipping-filter-count">
+                  {sales.data ? counts[key] : "–"}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {searchField}
+          <TabsContent value={filter}>{results}</TabsContent>
+        </Tabs>
+      )}
+
+      <Dialog
+        open={!!editing}
+        onOpenChange={open => {
+          if (!open && !save.isPending) setEditing(null);
         }}
       >
-        <span ref={pillRef} className="u039-pill" aria-hidden="true" />
-        {tabDefs.map((t, i) => <button
-          key={t.key}
-          ref={el => { tabRefs.current[i] = el; }}
-          className="u039-tab"
-          type="button"
-          role="tab"
-          aria-selected={filter === t.key}
-          tabIndex={filter === t.key ? 0 : -1}
-          onClick={() => setFilter(t.key)}
-        >
-          {t.label} ({t.count})
-        </button>)}
-      </div>
-    </div>}
-    <Input aria-label="Tìm đơn" placeholder="Tìm tên sản phẩm, mã đơn, mã vận đơn" value={search} onChange={e => setSearch(e.target.value)} />
-    {sales.isLoading ? <p>Đang tải đơn bán…</p> : sales.isError ? <Button variant="outline" onClick={() => sales.refetch()}>Tải lại danh sách</Button> :
-      visible.length === 0 ? (search || filter !== "all" ? <p className="text-muted-foreground">Không tìm thấy đơn phù hợp.</p> : adding ? <p className="text-muted-foreground">Không còn đơn bán để thêm.</p> :
-      /* Lucian #440: first-run empty state — heading + CTA carry the
-         original "Chưa có đơn giao hàng…" copy into the demo's shape. */
-      <div className="ux u440">
-        <div className="u440-ill" aria-hidden="true">
-          <svg className="u440-il" viewBox="0 0 160 120">
-            <ellipse className="sh" cx="80" cy="116" rx="50" ry="5" />
-            <path className="sp" d="M138 22l1.8 4.4 4.4 1.8-4.4 1.8-1.8 4.4-1.8-4.4-4.4-1.8 4.4-1.8z" />
-            <path className="sp" d="M20 40l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" />
-            <path className="sp" d="M128 70l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" />
-            <g className="fol">
-              <path className="bk" d="M28 34a8 8 0 0 1 8-8h22a6 6 0 0 1 4.6 2.2l4.6 5.8H124a8 8 0 0 1 8 8v58a8 8 0 0 1-8 8H36a8 8 0 0 1-8-8z" />
-              <g className="doc"><rect className="p" x="50" y="24" width="60" height="58" rx="6" /><rect className="hd" x="57" y="31" width="20" height="5" rx="2.5" /><rect className="ln" x="57" y="42" width="44" height="3.5" rx="1.75" /><rect className="ln" x="57" y="50" width="36" height="3.5" rx="1.75" /></g>
-              <path className="fr" d="M22 56a8 8 0 0 1 8-8h100a8 8 0 0 1 8 8.6l-4.4 44a8 8 0 0 1-8 7.4H34.4a8 8 0 0 1-8-7.4z" />
-              <path className="fh" d="M30 48h100a8 8 0 0 1 8 8.6l-.3 3H22.1l-.1-3.6A8 8 0 0 1 30 48z" />
-            </g>
-          </svg>
-        </div>
-        <div className="u440-h"><b>Chưa có đơn giao hàng</b></div>
-        <button type="button" className="u440-go" onClick={() => { setAdding(true); setSearch(""); }}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          <span>Thêm đơn giao hàng</span>
-        </button>
-      </div>) :
-      <div key={adding ? "add" : filter} className="lx-ship-list">
-      {visible.map((order, i) => <article key={order.key} className="lx-ship-card space-y-2 rounded-lg border bg-card p-4 text-card-foreground" style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
-        <div className="text-sm text-muted-foreground">{order.combo ? "Đơn combo" : "Đơn bán"} #{order.lines[0].id}</div>
-        <h2 className="font-semibold">{orderName(order)}</h2>
-        {order.shipment && <div className="space-y-1 text-sm"><strong>{shipmentLabels[order.shipment.status]}</strong>
-          {order.shipment.sendBy && <p>Hạn gửi {order.shipment.sendBy} {order.shipment.status === "pending" && order.shipment.sendBy < today && <strong className="text-destructive"> · Quá hạn gửi</strong>}</p>}
-          {order.shipment.carrier && <p>{order.shipment.carrier}</p>}
-          {order.shipment.trackingNumber && <p className="break-all">Mã vận đơn {order.shipment.trackingNumber}</p>}
-        </div>}
-        <Button size="sm" variant="outline" onClick={() => edit(order)}>{adding ? "Chọn đơn" : "Cập nhật"}</Button>
-      </article>)}
-      </div>}
-    <Dialog open={!!editing} onOpenChange={open => { if (!open && !save.isPending) setEditing(null); }}>
-      <DialogContent><DialogHeader><DialogTitle>{editing?.shipment ? "Cập nhật giao hàng" : "Thêm đơn giao hàng"}</DialogTitle></DialogHeader>
-        <form className="space-y-3" onSubmit={e => { e.preventDefault(); if (editing) save.mutate({ saleId: editing.lines[0].id, expected: editing.shipment?.updatedAt ?? null, fields }); }}>
-          {editing && <p className="text-sm">{orderName(editing)}</p>}
-          <label className="block">Trạng thái<select className="mt-1 block w-full rounded-md border bg-background p-2" value={fields.status} onChange={e => setFields({ ...fields, status: e.target.value as Status })}>
-            {statuses.map(s => <option key={s} value={s}>{shipmentLabels[s]}</option>)}</select></label>
-          <label className="block">Hạn gửi<Input type="date" value={fields.sendBy ?? ""} onChange={e => setFields({ ...fields, sendBy: e.target.value || null })} /></label>
-          <label className="block">Đơn vị vận chuyển<Input maxLength={100} value={fields.carrier} onChange={e => setFields({ ...fields, carrier: e.target.value })} /></label>
-          <label className="block">Mã vận đơn<Input maxLength={120} value={fields.trackingNumber} onChange={e => setFields({ ...fields, trackingNumber: e.target.value })} /></label>
-          <Button type="submit" disabled={save.isPending}>{save.isPending ? "Đang lưu…" : "Lưu giao hàng"}</Button>
-        </form>
-      </DialogContent>
-    </Dialog>
-  </main>;
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {editing?.shipment ? "Cập nhật giao hàng" : "Thêm đơn giao hàng"}
+            </DialogTitle>
+            {editing && (
+              <DialogDescription className="[overflow-wrap:anywhere]">
+                {orderName(editing)}
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          <form
+            className="grid gap-3"
+            onSubmit={event => {
+              event.preventDefault();
+              if (editing)
+                save.mutate({
+                  saleId: editing.lines[0].id,
+                  expected: editing.shipment?.updatedAt ?? null,
+                  fields,
+                });
+            }}
+          >
+            <label className="grid gap-1.5 text-sm font-medium">
+              Trạng thái
+              <select
+                className="h-9 w-full rounded-md border border-input bg-background px-3"
+                value={fields.status}
+                onChange={event =>
+                  setFields({ ...fields, status: event.target.value as Status })
+                }
+              >
+                {statuses.map(status => (
+                  <option key={status} value={status}>
+                    {shipmentLabels[status]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Hạn gửi
+              <Input
+                type="date"
+                value={fields.sendBy ?? ""}
+                onChange={event =>
+                  setFields({ ...fields, sendBy: event.target.value || null })
+                }
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Đơn vị vận chuyển
+              <Input
+                maxLength={100}
+                value={fields.carrier}
+                onChange={event =>
+                  setFields({ ...fields, carrier: event.target.value })
+                }
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium">
+              Mã vận đơn
+              <Input
+                maxLength={120}
+                value={fields.trackingNumber}
+                onChange={event =>
+                  setFields({ ...fields, trackingNumber: event.target.value })
+                }
+              />
+            </label>
+            <Button
+              className="mt-1 h-10 sm:justify-self-end"
+              type="submit"
+              disabled={save.isPending}
+            >
+              {save.isPending ? "Đang lưu…" : "Lưu giao hàng"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
 }
