@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.18 — 2026-12-07
+
+Thêm nhãn “Cần hỗ trợ?” cạnh nút chat trong khu vực đã đăng nhập và ba câu hỏi mở rộng trong bảng hỗ trợ về mã đặt lại mật khẩu, mã vận đơn và kết quả bốc thăm. Các nút liên hệ xuống dòng khi khung hẹp để bảng cuộn dọc gọn. `server/supportSuggestions.test.ts` kiểm tra nhãn và mục gợi ý. Tăng bộ đệm giao diện PWA lên v20.
+
 ## 1.2.17 — 2026-12-07
 
 Sửa lỗi thanh tab dưới che nút chat hỗ trợ, kể cả khi chọn bố cục Điện thoại trên máy tính. Nút nằm phía trên cả thanh tab lẫn bong bóng đang chọn, có tính vùng an toàn của iPhone. `server/floatingBarsFit.test.ts` kiểm tra khoảng cách của nút theo chiều cao thanh tab. Tăng bộ đệm giao diện PWA lên v19.

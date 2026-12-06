@@ -850,6 +850,14 @@
   bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
 }
 
+#root:has(.app-topbar) .support-floating-hint {
+  display: inline-block;
+}
+
+#root:has(.app-topbar) .support-floating-hover-hint {
+  display: none;
+}
+
 /* Chừa khoảng trống trên cả phần bong bóng của tab đang chọn. */
 #root:has(.mobile-tabbar) .support-floating {
   bottom: calc(var(--mobile-tabbar-body-height) + var(--mobile-tabbar-bottom-padding) + var(--mobile-tabbar-bubble-rise) + 1rem);
