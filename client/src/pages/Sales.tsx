@@ -19,6 +19,8 @@ import { filterSalesByDateRange, summarizeSales } from "@shared/salesDateFilter"
 import { getQuickSaleDateRange, type SaleQuickPeriod } from "@shared/salesQuickDateRange";
 import { getSaleLocationSelectValue, resolveSaleLocationSelection } from "@shared/saleLocation";
 import SaleProfitDetails from "@/components/SaleProfitDetails";
+import { SalePricingPreview } from "@/components/SalePricingPreview";
+import { getSaleCostBasis } from "@shared/salePricing";
 import SalesReceipt from "@/components/SalesReceipt";
 import OfflineSaleDrafts from "@/components/OfflineSaleDrafts";
 import { useOfflineInStock, useOnlineStatus } from "@/lib/useOfflineData";
@@ -65,7 +67,7 @@ export default function Sales() {
   const accountId = useAccountId();
   const utils = trpc.useUtils();
   const { data: sales, refetch } = trpc.sales.list.useQuery({ search: search || undefined });
-  const { data: inventoryProducts } = useOfflineInStock();
+  const { data: inventoryProducts, isOfflineSnapshot } = useOfflineInStock();
   const online = useOnlineStatus();
   const [draftsRefreshKey, setDraftsRefreshKey] = useState(0);
   const { data: saleLocations = [] } = trpc.saleLocations.list.useQuery();
@@ -189,11 +191,11 @@ export default function Sales() {
 
   const selectedProduct = inventoryProducts?.find((p: any) => p.id === newSale.productId);
   const saleLocationValue = isAddingSaleLocation ? ADD_SALE_LOCATION_VALUE : getSaleLocationSelectValue(newSale.platform, newSale.saleLocation, saleLocations);
-  // salePrice is TOTAL price for the lot (not per-unit)
-  const totalRevenue = newSale.salePrice;
-  const totalCost = newSale.fee + newSale.shippingFee + newSale.otherCost;
-  const netRevenue = totalRevenue - totalCost;
-  const profit = selectedProduct ? netRevenue - (Number(selectedProduct.buyPrice) * newSale.quantity) : 0;
+  const damagedQuantity = selectedProduct?.damagedQuantity ?? 0;
+  const availableQuantity = newSale.isDamaged ? damagedQuantity : (selectedProduct?.quantity ?? 0) - damagedQuantity;
+  const costBasis = selectedProduct && newSale.quantity <= availableQuantity
+    ? getSaleCostBasis([{ buyPrice: selectedProduct.buyPrice, quantity: newSale.quantity }])
+    : null;
 
   const dateFilteredSales = useMemo(() => filterSalesByDateRange(sales || [], fromDate || undefined, toDate || undefined), [sales, fromDate, toDate]);
 
@@ -257,7 +259,7 @@ export default function Sales() {
           <h1 className="page-title-rgb text-2xl font-bold text-foreground">Bán Hàng</h1>
           <p className="text-muted-foreground text-sm mt-1">Quản lý giao dịch bán hàng</p>
         </div>
-        <div className="flex flex-wrap justify-end gap-2"><ComboSaleDialog products={inventoryProducts ?? []} online={online} onSaved={invalidateAll} />
+        <div className="flex flex-wrap justify-end gap-2"><ComboSaleDialog products={inventoryProducts ?? []} online={online} onSaved={invalidateAll} cachedCost={isOfflineSnapshot} />
         <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
           <DialogTrigger asChild>
             <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
@@ -265,18 +267,18 @@ export default function Sales() {
               <span className="rgb-action-label">Tạo giao dịch bán</span>
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogContent className="grid-cols-1 max-w-lg max-h-[85vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Tạo giao dịch bán</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 mt-4">
               <div className="space-y-2">
                 <Label>Chọn sản phẩm từ kho</Label>
-                <Select value={newSale.productId ? String(newSale.productId) : ""} onValueChange={(v) => setNewSale(p => ({ ...p, productId: parseInt(v) }))}>
-                  <SelectTrigger><SelectValue placeholder="Chọn sản phẩm..." /></SelectTrigger>
-                  <SelectContent>
+                <Select value={newSale.productId ? String(newSale.productId) : ""} onValueChange={(v) => setNewSale(p => ({ ...p, productId: parseInt(v), isDamaged: false }))}>
+                  <SelectTrigger className="w-full *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"><SelectValue placeholder="Chọn sản phẩm..." /></SelectTrigger>
+                  <SelectContent className="max-w-(--radix-select-content-available-width)">
                     {inventoryProducts?.map((p: any) => (
-                      <SelectItem key={p.id} value={String(p.id)}>
+                      <SelectItem key={p.id} value={String(p.id)} className="[overflow-wrap:anywhere]">
                         {p.name} ({p.type}) · SL: {p.quantity} · {formatYen(Number(p.buyPrice))}/SP{p.damagedQuantity > 0 ? ` (${p.damagedQuantity} hỏng)` : ''}
                       </SelectItem>
                     ))}
@@ -284,7 +286,7 @@ export default function Sales() {
                 </Select>
                 {selectedProduct && (
                   <div className="text-xs text-muted-foreground space-y-0.5">
-                    <p>Lô đang chọn: {selectedProduct.quantity} × {formatYen(Number(selectedProduct.buyPrice))}/SP · Tổng vốn {formatYen(Number(selectedProduct.buyPrice) * Number(selectedProduct.quantity || 0))}</p>
+                    <p>Tồn kho: {selectedProduct.quantity} × {formatYen(Number(selectedProduct.buyPrice))}/SP · Tổng vốn {formatYen(Number(selectedProduct.buyPrice) * Number(selectedProduct.quantity || 0))}</p>
                     {selectedProduct.damagedQuantity > 0 && (
                       <p className="text-red-400 flex items-center gap-1">
                         <AlertTriangle className="h-3 w-3" />
@@ -314,12 +316,12 @@ export default function Sales() {
               )}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Số lượng bán</Label>
-                  <Input type="number" min={1} max={newSale.isDamaged ? (selectedProduct?.damagedQuantity || 999) : ((selectedProduct?.quantity || 0) - (selectedProduct?.damagedQuantity || 0)) || 999} value={newSale.quantity} onChange={(e) => setNewSale(p => ({ ...p, quantity: parseInt(e.target.value) || 1 }))} />
+                  <Label htmlFor="new-sale-quantity">Số lượng bán</Label>
+                  <Input id="new-sale-quantity" type="number" min={1} max={availableQuantity || 999} value={newSale.quantity} onChange={(e) => setNewSale(p => ({ ...p, quantity: parseInt(e.target.value) || 1 }))} />
                 </div>
              <div className="space-y-2">
-                  <Label>Tổng giá bán (¥)</Label>
-                  <Input type="number" min={0} value={newSale.salePrice} onChange={(e) => setNewSale(p => ({ ...p, salePrice: parseFloat(e.target.value) || 0 }))} />
+                  <Label htmlFor="new-sale-price">Tổng giá bán (¥)</Label>
+                  <Input id="new-sale-price" type="number" min={0} value={newSale.salePrice} onChange={(e) => setNewSale(p => ({ ...p, salePrice: parseFloat(e.target.value) || 0 }))} />
                 </div>
               </div>
               <div className="space-y-2">
@@ -334,7 +336,7 @@ export default function Sales() {
                   setIsAddingSaleLocation(false);
                   setNewSale((current) => ({ ...current, ...resolveSaleLocationSelection(v, saleLocations) }));
                 }}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="w-full *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {PLATFORMS.map(pl => (
                       <SelectItem key={pl.value} value={`platform:${pl.value}`}>{pl.label}</SelectItem>
@@ -350,32 +352,24 @@ export default function Sales() {
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">
-                  <Label>Phí nền tảng (¥)</Label>
-                  <Input type="number" min={0} value={newSale.fee} onChange={(e) => setNewSale(p => ({ ...p, fee: parseFloat(e.target.value) || 0 }))} />
+                  <Label htmlFor="new-sale-fee">Phí sàn (¥)</Label>
+                  <Input id="new-sale-fee" type="number" min={0} value={newSale.fee} onChange={(e) => setNewSale(p => ({ ...p, fee: parseFloat(e.target.value) || 0 }))} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Phí ship (¥)</Label>
-                  <Input type="number" min={0} value={newSale.shippingFee} onChange={(e) => setNewSale(p => ({ ...p, shippingFee: parseFloat(e.target.value) || 0 }))} />
+                  <Label htmlFor="new-sale-shipping-fee">Phí vận chuyển (¥)</Label>
+                  <Input id="new-sale-shipping-fee" type="number" min={0} value={newSale.shippingFee} onChange={(e) => setNewSale(p => ({ ...p, shippingFee: parseFloat(e.target.value) || 0 }))} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Chi phí khác (¥)</Label>
-                  <Input type="number" min={0} value={newSale.otherCost} onChange={(e) => setNewSale(p => ({ ...p, otherCost: parseFloat(e.target.value) || 0 }))} />
+                  <Label htmlFor="new-sale-other-cost">Chi phí khác (¥)</Label>
+                  <Input id="new-sale-other-cost" type="number" min={0} value={newSale.otherCost} onChange={(e) => setNewSale(p => ({ ...p, otherCost: parseFloat(e.target.value) || 0 }))} />
                 </div>
               </div>
-            <div className="p-3 bg-secondary/50 rounded-lg space-y-1">
-                {newSale.quantity > 0 && newSale.salePrice > 0 && (
-                  <p className="text-xs text-muted-foreground">Giá bán/SP: {formatYen(Math.round(newSale.salePrice / newSale.quantity))}</p>
-                )}
-                <p className="text-sm text-muted-foreground">Doanh thu: <span className="font-medium text-foreground">{formatYen(totalRevenue)}</span></p>
-                <p className="text-sm text-muted-foreground">Phí: <span className="font-medium text-foreground">{formatYen(-totalCost)}</span></p>
-                <p className="text-sm text-muted-foreground">Thực nhận: <span className="font-medium text-foreground">{formatYen(netRevenue)}</span></p>
-                {selectedProduct && (
-                  <p className="text-sm text-muted-foreground">Giá vốn: <span className="font-medium text-foreground">{formatYen(-(Number(selectedProduct.buyPrice) * newSale.quantity))}</span></p>
-                )}
-                <p className={`text-sm font-bold ${profit >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                  Lợi nhuận: {formatSignedYen(profit)}
-                </p>
-              </div>
+              <SalePricingPreview
+                pricing={{ totalRevenue: newSale.salePrice, fee: newSale.fee, shippingFee: newSale.shippingFee, otherCost: newSale.otherCost }}
+                costBasis={costBasis}
+                quantity={newSale.quantity}
+                cachedCost={isOfflineSnapshot || !online}
+              />
               <div className="space-y-2">
                 <Label>Ghi chú</Label>
                 <Textarea value={newSale.note} onChange={(e) => setNewSale(p => ({ ...p, note: e.target.value }))} placeholder="VD: Bán cho khách quen..." />

@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.19 — 2026-12-07
+
+Thêm bảng dự tính cho đơn lẻ và combo trong Bán Hàng. Bảng lấy giá vốn từng sản phẩm từ kho, cộng phí đã nhập để ra tổng giá bán hòa vốn, rồi tính tiền thực nhận và lãi theo giá dự bán. Bản nháp offline dùng dữ liệu kho lưu trên thiết bị. `server/salePricing.test.ts` kiểm tra số tiền, cách làm tròn và kết quả khi chia phí combo. Tăng bộ đệm giao diện PWA lên v21.
+
 ## 1.2.18 — 2026-12-07
 
 Thêm nhãn “Cần hỗ trợ?” cạnh nút chat trong khu vực đã đăng nhập và ba câu hỏi mở rộng trong bảng hỗ trợ về mã đặt lại mật khẩu, mã vận đơn và kết quả bốc thăm. Các nút liên hệ xuống dòng khi khung hẹp để bảng cuộn dọc gọn. `server/supportSuggestions.test.ts` kiểm tra nhãn và mục gợi ý. Tăng bộ đệm giao diện PWA lên v20.

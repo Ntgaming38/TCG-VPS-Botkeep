@@ -1,6 +1,7 @@
 import type { Shipment } from "../shared/shipping";
 import { allocateYen, type ComboSale } from "../shared/comboSale";
 import { productStockHistory } from "../shared/productStockHistory";
+import { calculateSaleAmounts } from "../shared/salePricing";
 import { eq, and, like, sql, desc, inArray, asc, isNotNull, isNull, lt, ne, or, gte } from "drizzle-orm";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
@@ -1658,9 +1659,13 @@ async function recordSale(userId: number, data: SaleInput, comboId?: string, sal
     // salePrice is TOTAL sale price for the lot (not per-unit)
     const totalRevenue = data.salePrice;
     const unitSalePrice = data.quantity > 0 ? data.salePrice / data.quantity : data.salePrice;
-    const totalCost = (data.fee || 0) + (data.shippingFee || 0) + (data.otherCost || 0);
     const costBasis = Number(product.buyPrice) * data.quantity;
-    const profit = totalRevenue - totalCost - costBasis;
+    const { profit } = calculateSaleAmounts({
+      totalRevenue,
+      fee: data.fee || 0,
+      shippingFee: data.shippingFee || 0,
+      otherCost: data.otherCost || 0,
+    }, costBasis);
 
     // Create sale record
     const saleResult = await db.insert(sales).values({
