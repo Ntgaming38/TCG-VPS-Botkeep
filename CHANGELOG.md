@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.14 — 2026-12-06
+
+Thiết kế lại trang Quản lý hàng đang giao. CSS cũ ghi đè màu chữ của nút lọc, làm nhãn như “Tất cả” và “Chờ gửi” khó đọc khi được chọn. Thanh lọc mới có màu chữ và nền riêng cho từng giao diện, kèm số đơn theo trạng thái. Thẻ đơn chia rõ hạn gửi, đơn vị vận chuyển, mã vận đơn và cảnh báo quá hạn. `server/shippingUi.test.ts` kiểm tra độ tương phản của nút được chọn trong hai giao diện. Tăng bộ đệm giao diện PWA lên v16.
+
 ## 1.2.13 — 2026-12-06
 
 Thu gọn giao diện theo yêu cầu của chủ app (ảnh chụp từ điện thoại): thanh tab dưới cùng chiếm quá nhiều chiều cao màn hình, các nút thao tác trên thẻ Chyusen (Chờ công bố, Đã trượt, Hủy lượt, Sửa, Xóa) hiển thị quá to và thanh lọc trạng thái (Tất cả trạng thái, Chờ kết quả…) cũng quá khổ — thanh lọc nay giảm chiều cao 52px → 40px và cỡ chữ 16px (bị reset font đội lên) → 11px. Nay: chiều cao thân thanh tab giảm 84px → 62px, bong bóng đỏ của tab đang chọn giảm 62px → 40px và phần nhô lên trên giảm 35px → 21px (tổng chiều cao chiếm màn hình giảm khoảng 20%), icon tab giảm 26px → 22px; nút thao tác trên thẻ Chyusen giảm chiều cao 32px → 23px và cỡ chữ 12px → 10.5px, đồng thời sửa lỗi các nút không đều nhau (luật reset font của khối .ux thắng luật .abtn theo độ ưu tiên CSS nên các nút dạng <button> hiển thị 16px trong khi nút dạng <a> chỉ 11px — nay luật nút được khoanh vùng dưới .eactions để thắng reset, và hàng nút chuyển sang lưới 3 cột đều nhau, mỗi ô dài 108px — riêng hai nút nhãn dài ở trạng thái đã trúng chiếm 2 ô để không bị cắt chữ); các ô trong thẻ (ô ngày tháng, dải thông báo, huy hiệu trạng thái, đệm thẻ) cũng thu gọn một nấc. `server/chyusenCardOverflow.test.ts` khoá thêm lỗi cỡ chữ nút. Chỉ đổi kích thước hiển thị, không đổi hành vi. Tăng APP_SHELL_CACHE lên v15.
