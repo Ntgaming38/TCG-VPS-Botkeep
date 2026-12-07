@@ -20,4 +20,9 @@ describe("Gợi ý hỗ trợ", () => {
     expect(dialog).toContain("Xem kết quả bốc thăm ở đâu?");
     expect(dialog).toMatch(/<AccordionTrigger[\s\S]*?\{question\}[\s\S]*?<AccordionContent[\s\S]*?\{answer\}/);
   });
+
+  it("nút chat hỗ trợ nổi chỉ hiện ở mục Thống kê", () => {
+    const support = clientFile("components/SupportFloatingButton.tsx");
+    expect(support).toContain('if (location !== "/thong-ke") return null;');
+  });
 });

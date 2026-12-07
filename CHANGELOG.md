@@ -1,5 +1,13 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.24 — 2026-12-07
+
+Nút chat hỗ trợ nổi ("Cần hỗ trợ?") từ nay chỉ hiển thị ở mục Thống kê, ẩn ở mọi mục khác theo yêu cầu của chủ app. `server/supportSuggestions.test.ts` thêm kiểm tra khóa quy tắc này.
+
+## 1.2.23 — 2026-12-07
+
+Di chuyển Trợ lý AI từ thanh bên vào trong hộp thoại Hỗ trợ theo yêu cầu của chủ app: thẻ "Trợ lý AI" nằm trên cùng, ngay trên kênh Telegram, thiết kế cùng kiểu thẻ kênh liên hệ đang dùng trong hộp thoại (ô biểu tượng, tiêu đề, dòng mô tả, nút Chat — tông tím). Bấm Chat mở cửa sổ trò chuyện AI như cũ (lịch sử phiên, câu hỏi gợi ý, xóa lịch sử giữ nguyên); công tắc bật/tắt Trợ lý AI trong Cài đặt vẫn điều khiển việc hiện thẻ. `server/aiChat.test.ts` cập nhật kiểm tra vị trí mới. Tăng bộ đệm giao diện PWA lên v25.
+
 ## 1.2.22 — 2026-12-07
 
 Rà soát toàn app sau lỗi nút Chyusen to nhỏ không đều (1.2.13): luật reset font của khối .ux trong các file lucian có độ ưu tiên CSS 0-2-1, thắng luật cỡ chữ của từng nút nên nhiều nút bị đội lên 16px thay vì cỡ thiết kế — nút chọn tháng và hàng giá trị Box/Card/Pack ở Thống kê (14px/12.5px), thanh lọc ở Sản phẩm (13px), chip lọc và nút thao tác ở Lịch sử bốc thăm (11px/12px), nút chọn kỳ ở Bán hàng (13.5px), nút Tắt tất cả ở Cài đặt (14.5px). Nay hạ độ ưu tiên của luật reset bằng :where() trong cả 11 file lucian để luật cỡ chữ của từng thành phần thắng trở lại, sửa tận gốc thay vì vá từng nút. Thanh lọc Sản phẩm thu gọn luôn bằng thanh lọc Chyusen đã duyệt (thanh cao 40px, chữ 11px). `server/lucianFontReset.test.ts` khoá lỗi này. Tăng bộ đệm giao diện PWA lên v24.

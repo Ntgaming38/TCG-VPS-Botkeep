@@ -84,7 +84,7 @@ Mọi route sau `/login` đều qua `ProtectedRoute`.
 
 - `DashboardLayout.tsx` — khung chính: sidebar kính nổi + nội dung; `DashboardLayoutSkeleton.tsx` + `PageSkeletons.tsx` — skeleton khi tải (bắt buộc dùng cho trang mới).
 - `MobileTabBar.tsx` — thanh tab dưới trên mobile (quyết định UI cố định, đừng bỏ).
-- `AIChatBox.tsx`, `SidebarAIAssistant.tsx` — giao diện Trợ lý AI.
+- `AIChatBox.tsx`, `AIAssistantDialog.tsx` — giao diện Trợ lý AI (mở từ thẻ Trợ lý AI trong hộp thoại Hỗ trợ, nằm trên kênh Telegram).
 - `ProductImageAdjuster.tsx`, `ProductImageEditControls.tsx` — chỉnh/tẩy nền ảnh sản phẩm.
 - `ProductTypeBadge.tsx`, `RankBadge.tsx`, `RarityBadge.tsx` — huy hiệu loại/hạng/độ hiếm (màu RGB có test khóa riêng — đừng đổi màu tùy tiện).
 - `ProductNameSuggestions.tsx` — gợi ý tên sản phẩm.

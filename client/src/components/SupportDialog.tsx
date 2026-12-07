@@ -1,10 +1,12 @@
 import { version as appVersion } from "../../../package.json";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import { ExternalLink, QrCode, MessageCircle, Send, Video, Share2, Check, Copy } from "lucide-react";
+import { ExternalLink, QrCode, MessageCircle, Send, Sparkles, Video, Share2, Check, Copy } from "lucide-react";
 import { toast } from "sonner";
+import { AIAssistantDialog } from "@/components/AIAssistantDialog";
+import { AI_CHAT_SETTINGS_EVENT, getAiChatEnabled } from "@/lib/aiChatSettings";
 
 interface SupportDialogProps {
   open: boolean;
@@ -32,6 +34,18 @@ const supportSuggestions = [
 export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
   const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiEnabled, setAiEnabled] = useState<boolean>(() => getAiChatEnabled());
+
+  useEffect(() => {
+    const sync = () => setAiEnabled(getAiChatEnabled());
+    window.addEventListener(AI_CHAT_SETTINGS_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(AI_CHAT_SETTINGS_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -82,6 +96,31 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
         </section>
 
         <div className="space-y-3.5 my-3">
+          {/* 0. TRỢ LÝ AI — nằm trên cùng, trước kênh Telegram */}
+          {aiEnabled && (
+            <div className="rounded-2xl border border-violet-500/30 bg-violet-950/30 p-3.5 transition-all hover:border-violet-400/60 shadow-lg">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-sm text-violet-200">Trợ lý AI</h4>
+                    <p className="text-xs text-violet-400/80">Hỏi đáp kho, lãi & Chyusen</p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setAiOpen(true)}
+                  aria-label="Mở Trợ lý AI"
+                  className="inline-flex items-center justify-center h-8 px-3 text-xs font-bold rounded-md bg-violet-500 hover:bg-violet-400 text-white transition-colors"
+                >
+                  Chat
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* 1. KÊNH TELEGRAM */}
           <div className="rounded-2xl border border-sky-500/30 bg-sky-950/30 p-3.5 transition-all hover:border-sky-400/60 shadow-lg">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -193,6 +232,7 @@ export function SupportDialog({ open, onOpenChange }: SupportDialogProps) {
           </button>
         </div>
       </DialogContent>
+      <AIAssistantDialog open={aiOpen} onOpenChange={setAiOpen} />
     </Dialog>
   );
 }

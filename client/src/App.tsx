@@ -5,7 +5,6 @@ import { Suspense, lazy } from "react";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import DashboardLayout from "./components/DashboardLayout";
-import SupportFloatingButton from "./components/SupportFloatingButton";
 import ConnectivityBanner from "./components/ConnectivityBanner";
 import { GenericPageSkeleton } from "./components/PageSkeletons";
 
@@ -125,7 +124,6 @@ function App() {
           <Toaster position="bottom-right" richColors />
           <ConnectivityBanner />
           <Router />
-          <SupportFloatingButton />
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

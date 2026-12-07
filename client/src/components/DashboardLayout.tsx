@@ -22,7 +22,6 @@ import { startLogin } from "@/const";
 import { DEVICE_LAYOUT_STORAGE_KEY, parseDeviceLayout, type DeviceLayout } from "@/lib/deviceLayout";
 import { DeviceLayoutMenu } from "./DeviceLayoutMenu";
 import MobileTabBar from "./MobileTabBar";
-import { SidebarAIAssistant } from "./SidebarAIAssistant";
 import { AccountContext } from "@/lib/accountContext";
 import {
   BarChart3, LogOut, PanelLeft, CreditCard, Box, Gift, Package, RefreshCw, UserRoundCog, Store,
@@ -42,6 +41,7 @@ import { shouldTriggerPullToRefresh } from "@shared/pullToRefresh";
 import { NotificationCenter } from "./NotificationCenter";
 import { AccountSettingsDialog } from "./AccountSettingsDialog";
 import { SupportDialog } from "./SupportDialog";
+import SupportFloatingButton from "./SupportFloatingButton";
 import { Headphones } from "lucide-react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -411,7 +411,6 @@ function DashboardLayoutContent({
           </SidebarContent>
 
           <SidebarFooter className="border-t border-white/10 p-3">
-            <SidebarAIAssistant />
             <button
               onClick={logout}
               aria-label="Đăng xuất"
@@ -465,6 +464,10 @@ function DashboardLayoutContent({
         <div className={`flex-1 px-4 pt-4 ${isMobile ? "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]" : "pb-4 md:p-6"}`}>{children}</div>
       </SidebarInset>
       {isMobile && <MobileTabBar chyusenUnreadCount={unreadChyusenCount} />}
+      {/* Floating support chat lives inside the authenticated shell
+          (AccountContext) since the AI assistant moved into the support
+          dialog; it self-gates to the Thống kê page. */}
+      <SupportFloatingButton />
     </>
   );
 }

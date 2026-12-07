@@ -144,11 +144,15 @@ describe("aiChat wiring (source assertions)", () => {
     expect(routers).not.toContain("claude-haiku-4-5");
   });
 
-  it("assistant is mounted in the layout sidebar and respects the settings toggle", () => {
+  it("assistant lives in the support dialog above Telegram and respects the settings toggle", () => {
     const layout = readProjectFile("client/src/components/DashboardLayout.tsx");
-    expect(layout).toContain("<SidebarAIAssistant />");
-    const assistant = readProjectFile("client/src/components/SidebarAIAssistant.tsx");
-    expect(assistant).toContain("getAiChatEnabled");
+    expect(layout).not.toContain("SidebarAIAssistant");
+    const support = readProjectFile("client/src/components/SupportDialog.tsx");
+    expect(support).toContain("getAiChatEnabled");
+    expect(support).toContain("<AIAssistantDialog");
+    // The AI card sits above the Telegram channel card (owner's placement).
+    expect(support.indexOf("Trợ lý AI")).toBeLessThan(support.indexOf("KÊNH TELEGRAM"));
+    const assistant = readProjectFile("client/src/components/AIAssistantDialog.tsx");
     expect(assistant).toContain("trpc.ai.chat.useMutation");
   });
 

@@ -1,8 +1,14 @@
 import React, { useState } from "react";
+import { useLocation } from "wouter";
 import { SupportDialog } from "./SupportDialog";
 
 export default function SupportFloatingButton() {
   const [open, setOpen] = useState(false);
+  const [location] = useLocation();
+
+  // Owner's rule (2026-12-07): the floating support chat shows only on
+  // the Thống kê page; every other section hides it.
+  if (location !== "/thong-ke") return null;
 
   return (
     <>
