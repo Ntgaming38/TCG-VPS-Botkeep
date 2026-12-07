@@ -60,7 +60,7 @@
   word-break: keep-all;
   overflow-wrap: break-word;
 }
-.lx-san-pham .ux :is(button, input, textarea, select) {
+.lx-san-pham :where(.ux :is(button, input, textarea, select)) {
   font: inherit;
   color: inherit;
 }
@@ -84,14 +84,15 @@
 }
 
 /* #039 Sliding pill tabs — CSS as adapted in the approved demo (full-width
-   root, 13px tab labels), except:
+   root; tab labels shrunk to 11px / 32px tabs in 1.2.22 to match the
+   Chyusen filter bar the owner approved), except:
    - the sliding panel/list stage is not ported: the tab content is the page's
      own product grid/list below, so .u039-panel/.u039-list are omitted;
    - .u039-row/.u039-art style the page's list-view rows instead of panel rows. */
 .lx-san-pham .u039 { position: relative; width: 100% }
-.lx-san-pham .u039-tabs { position: relative; display: flex; padding: 5px; border-radius: 999px; background: var(--ux-surface); box-shadow: 0 0 0 1px var(--ux-line) }
-.lx-san-pham .u039-pill { position: absolute; left: 0; top: 5px; bottom: 5px; width: var(--w, 80px); border-radius: 999px; background: var(--ux-ink); transform: translateX(var(--x, 5px)); box-shadow: 0 8px 16px -10px var(--ux-shadow-strong); transition: transform 0.5s var(--ux-spring), width 0.5s var(--ux-spring) }
-.lx-san-pham .u039-tab { position: relative; flex: 1; height: 42px; border: 0; padding: 0 2px; border-radius: 999px; background: none; font-size: 13px; font-weight: 680; color: var(--ux-ink-2); white-space: nowrap; transition: color 0.35s var(--ux-ease) }
+.lx-san-pham .u039-tabs { position: relative; display: flex; padding: 4px; border-radius: 999px; background: var(--ux-surface); box-shadow: 0 0 0 1px var(--ux-line) }
+.lx-san-pham .u039-pill { position: absolute; left: 0; top: 4px; bottom: 4px; width: var(--w, 80px); border-radius: 999px; background: var(--ux-ink); transform: translateX(var(--x, 5px)); box-shadow: 0 8px 16px -10px var(--ux-shadow-strong); transition: transform 0.5s var(--ux-spring), width 0.5s var(--ux-spring) }
+.lx-san-pham .u039-tab { position: relative; flex: 1; height: 32px; border: 0; padding: 0 2px; border-radius: 999px; background: none; font-size: 11px; font-weight: 680; color: var(--ux-ink-2); white-space: nowrap; transition: color 0.35s var(--ux-ease) }
 .lx-san-pham .u039-tab[aria-selected="true"] { color: var(--ux-page) }
 .lx-san-pham .u039-tab:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px }
 .lx-san-pham .u039-row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 18px; background: var(--ux-surface); box-shadow: 0 0 0 1px var(--ux-line); transition: transform 0.55s var(--ux-spring), opacity 0.35s var(--ux-ease) }

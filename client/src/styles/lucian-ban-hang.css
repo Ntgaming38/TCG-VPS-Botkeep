@@ -59,7 +59,7 @@
   word-break: keep-all;
   overflow-wrap: break-word;
 }
-.lx-ban-hang .ux :is(button, input, textarea, select) {
+.lx-ban-hang :where(.ux :is(button, input, textarea, select)) {
   font: inherit;
   color: inherit;
 }

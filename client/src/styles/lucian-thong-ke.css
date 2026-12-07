@@ -61,7 +61,7 @@
   word-break: keep-all;
   overflow-wrap: break-word;
 }
-.lx-thong-ke .ux :is(button, input, textarea, select) {
+.lx-thong-ke :where(.ux :is(button, input, textarea, select)) {
   font: inherit;
   color: inherit;
 }

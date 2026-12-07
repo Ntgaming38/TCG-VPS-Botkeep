@@ -59,7 +59,7 @@
   word-break: keep-all;
   overflow-wrap: break-word;
 }
-.lx-marketplace .ux :is(button, input, textarea, select) {
+.lx-marketplace :where(.ux :is(button, input, textarea, select)) {
   font: inherit;
   color: inherit;
 }

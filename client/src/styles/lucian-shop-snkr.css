@@ -56,7 +56,7 @@
   word-break: keep-all;
   overflow-wrap: break-word;
 }
-.lx-shop-snkr .ux :is(button, input, textarea, select) {
+.lx-shop-snkr :where(.ux :is(button, input, textarea, select)) {
   font: inherit;
   color: inherit;
 }

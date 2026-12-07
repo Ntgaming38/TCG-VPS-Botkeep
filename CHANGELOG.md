@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.22 — 2026-12-07
+
+Rà soát toàn app sau lỗi nút Chyusen to nhỏ không đều (1.2.13): luật reset font của khối .ux trong các file lucian có độ ưu tiên CSS 0-2-1, thắng luật cỡ chữ của từng nút nên nhiều nút bị đội lên 16px thay vì cỡ thiết kế — nút chọn tháng và hàng giá trị Box/Card/Pack ở Thống kê (14px/12.5px), thanh lọc ở Sản phẩm (13px), chip lọc và nút thao tác ở Lịch sử bốc thăm (11px/12px), nút chọn kỳ ở Bán hàng (13.5px), nút Tắt tất cả ở Cài đặt (14.5px). Nay hạ độ ưu tiên của luật reset bằng :where() trong cả 11 file lucian để luật cỡ chữ của từng thành phần thắng trở lại, sửa tận gốc thay vì vá từng nút. Thanh lọc Sản phẩm thu gọn luôn bằng thanh lọc Chyusen đã duyệt (thanh cao 40px, chữ 11px). `server/lucianFontReset.test.ts` khoá lỗi này. Tăng bộ đệm giao diện PWA lên v24.
+
 ## 1.2.21 — 2026-12-07
 
 Đổi khung giao diện theo mẫu app Facebook (chủ app gửi ảnh so sánh và chốt): thanh trên phẳng dính đỉnh, bỏ hộp kính quanh các nút (menu, chọn bố cục, sáng/tối, chuông thành icon trần 24px), tiêu đề trang thành chữ đỏ đậm 22px; thanh tab dưới thành viên thuốc trắng nổi tách khỏi mép màn hình (cao 56px, cách đáy vùng an toàn + 10px, lề hai bên 10px), chỉ còn icon, tab đang mở nằm trong viên nền đỏ nhạt trượt theo lò xo như trước, bỏ bong bóng đỏ nhô lên và chữ dưới tab (tên tab chuyển thành aria-label). Nút hỗ trợ vẫn nổi trên viên thuốc; khoảng trống dưới nội dung giảm 7rem → 5.5rem theo chiều cao mới. `server/floatingBarsFit.test.ts` và `server/mobileUiUpgrade.test.ts` cập nhật theo khung mới. Tăng bộ đệm giao diện PWA lên v23.
