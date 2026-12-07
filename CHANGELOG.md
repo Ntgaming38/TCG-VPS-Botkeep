@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.21 — 2026-12-07
+
+Đổi khung giao diện theo mẫu app Facebook (chủ app gửi ảnh so sánh và chốt): thanh trên phẳng dính đỉnh, bỏ hộp kính quanh các nút (menu, chọn bố cục, sáng/tối, chuông thành icon trần 24px), tiêu đề trang thành chữ đỏ đậm 22px; thanh tab dưới thành viên thuốc trắng nổi tách khỏi mép màn hình (cao 56px, cách đáy vùng an toàn + 10px, lề hai bên 10px), chỉ còn icon, tab đang mở nằm trong viên nền đỏ nhạt trượt theo lò xo như trước, bỏ bong bóng đỏ nhô lên và chữ dưới tab (tên tab chuyển thành aria-label). Nút hỗ trợ vẫn nổi trên viên thuốc; khoảng trống dưới nội dung giảm 7rem → 5.5rem theo chiều cao mới. `server/floatingBarsFit.test.ts` và `server/mobileUiUpgrade.test.ts` cập nhật theo khung mới. Tăng bộ đệm giao diện PWA lên v23.
+
 ## 1.2.20 — 2026-12-07
 
 Thu gọn phần Quản lý nơi bán trong form tạo đơn lẻ. Ghim, sửa và xóa nằm trên cùng một hàng, với tên dài được rút gọn để các nút luôn nằm trong khung. Các ô phí xếp hai cột trên màn hình hẹp và ba cột khi đủ rộng. Giá hòa vốn nằm đầu bảng dự tính, tiếp theo là thực nhận và lãi dự kiến. `server/transactionLocationQuickAddUi.test.ts` kiểm tra bố cục mới. Tăng bộ đệm giao diện PWA lên v22.

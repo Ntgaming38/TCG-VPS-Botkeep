@@ -432,37 +432,37 @@ function DashboardLayoutContent({
 
       <SidebarInset className="min-w-0">
         {usesSheet && (pullDistance > 0 || isRefreshing) && <div className="ptr-indicator fixed left-1/2 z-[60] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/40 bg-background/95 px-3 py-1.5 text-xs font-medium text-primary shadow-lg backdrop-blur"><RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`} />{isRefreshing ? "Đang làm mới..." : pullDistance >= 72 ? "Thả để làm mới" : "Kéo xuống để làm mới"}</div>}
-        <div className="app-topbar sticky top-0 z-40 flex min-h-14 items-center justify-between gap-2 border-b border-white/10 bg-background/80 shadow-[0_12px_32px_rgba(0,0,0,0.32)] backdrop-blur-xl backdrop-saturate-150">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="app-topbar sticky top-0 z-40 flex min-h-14 items-center justify-between gap-2 border-b border-white/10 bg-background">
+          <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
               onClick={toggleSidebar}
               aria-label={menuLabel}
               aria-expanded={sidebarExpanded}
               title={menuLabel}
-              className={`flex shrink-0 items-center justify-center rounded-xl bg-sidebar-accent/15 shadow-sm transition-colors hover:bg-sidebar-accent/25 focus-visible:ring-2 focus-visible:ring-ring ${usesSheet ? "size-11" : "sidebar-collapse-btn size-9 border border-white/15"}`}
+              className={`flex shrink-0 items-center justify-center rounded-full transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring ${usesSheet ? "size-11" : "sidebar-collapse-btn size-9"}`}
             >
-              <MenuIcon className={usesSheet ? "size-5" : "size-4"} aria-hidden="true" />
+              <MenuIcon className={usesSheet ? "size-6" : "size-4"} aria-hidden="true" />
             </button>
-            <span className={`truncate text-sm font-medium ${isMobile ? "text-foreground" : "text-muted-foreground"}`} title={activeMenuItem?.label}>
+            <span className="truncate text-[22px] font-extrabold tracking-tight text-primary" title={activeMenuItem?.label}>
               {activeMenuItem?.label ?? "TCG Manager"}
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
             <DeviceLayoutMenu value={layoutMode} onChange={onLayoutChange} />
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={theme === "dark" ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"}
               title={theme === "dark" ? "Chuyển sang nền sáng" : "Chuyển sang nền tối"}
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sidebar-accent/15 shadow-sm transition-colors hover:bg-sidebar-accent/25 focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              {theme === "dark" ? <Sun className="size-6" /> : <Moon className="size-6" />}
             </button>
             <NotificationCenter />
           </div>
         </div>
-        <div className={`flex-1 px-4 pt-4 ${isMobile ? "pb-[calc(7rem+env(safe-area-inset-bottom,0px))]" : "pb-4 md:p-6"}`}>{children}</div>
+        <div className={`flex-1 px-4 pt-4 ${isMobile ? "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]" : "pb-4 md:p-6"}`}>{children}</div>
       </SidebarInset>
       {isMobile && <MobileTabBar chyusenUnreadCount={unreadChyusenCount} />}
     </>

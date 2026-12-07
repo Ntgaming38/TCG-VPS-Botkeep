@@ -41,7 +41,7 @@ describe("Mobile bottom tab bar", () => {
 
   it("reserves bottom space on mobile so content is not hidden behind the bar", () => {
     const layout = readClientFile("components/DashboardLayout.tsx");
-    expect(layout).toContain('isMobile ? "pb-[calc(7rem+env(safe-area-inset-bottom,0px))]"');
+    expect(layout).toContain('isMobile ? "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"');
   });
 });
 

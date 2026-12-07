@@ -15,19 +15,27 @@ function lineWith(source: string, marker: string): string {
   return source.split("\n").find((line) => line.includes(marker)) ?? "";
 }
 
-describe("top and bottom bars sit flush with the phone screen edges", () => {
-  it("topbar is a single docked strip stuck to the top edge, not a floating pill", () => {
+describe("Facebook-style frame: flat top bar, floating pill tab bar", () => {
+  it("topbar is a flat docked strip: hairline border, solid background, no shadow or blur", () => {
     const barLine = lineWith(layout, "app-topbar sticky top-0 z-40");
     expect(barLine).toContain("border-b");
-    expect(barLine).not.toContain("rounded-2xl");
+    expect(barLine).toContain("bg-background");
+    expect(barLine).not.toContain("shadow-");
+    expect(barLine).not.toContain("backdrop-blur");
     expect(layout).not.toContain("app-topbar-wrap");
   });
 
-  it("tab bar is docked to the bottom edge, full width, no floating gap or rounding", () => {
+  it("topbar buttons are bare icons and the title is a bold brand wordmark", () => {
+    expect(layout).not.toContain("bg-sidebar-accent/15");
+    expect(layout).toContain("text-[22px] font-extrabold tracking-tight text-primary");
+  });
+
+  it("tab bar host stays fixed to the bottom edge while the capsule floats inside it", () => {
     expect(tabBar).toContain("mobile-tabbar fixed inset-x-0 bottom-0");
-    expect(tabBar).toContain("border-t");
-    expect(tabBar).not.toContain("rounded-[22px]");
-    expect(tabBar).not.toContain("bottom-[calc");
+    expect(tabBar).not.toContain("border-t");
+    expect(tabBarStyles).toContain("border-radius: 999px");
+    expect(tabBarStyles).toContain("left: 10px");
+    expect(tabBarStyles).toContain("right: 10px");
   });
 
   it("no frosted band or other overlay strip is left behind either bar", () => {
@@ -48,16 +56,17 @@ describe("top and bottom bars sit flush with the phone screen edges", () => {
     expect(css).toContain(".mobile-tabbar {");
     expect(css).toContain("max(1rem, env(safe-area-inset-left, 0px))");
     expect(css).toContain("max(0.5rem, env(safe-area-inset-left, 0px))");
-    expect(css).toContain("--mobile-tabbar-bottom-padding: calc(env(safe-area-inset-bottom, 0px) + 6px)");
+    expect(css).toContain("--mobile-tabbar-body-height: 56px");
+    expect(css).toContain("--mobile-tabbar-bottom-padding: calc(env(safe-area-inset-bottom, 0px) + 10px)");
     expect(css).toContain("padding-bottom: var(--mobile-tabbar-bottom-padding)");
   });
 
-  it("keeps the support button above the tab bar and active bubble whenever the bar is mounted", () => {
+  it("keeps the support button above the floating capsule whenever the bar is mounted", () => {
     expect(support).toContain('className="support-floating fixed');
     expect(css).toMatch(/\.support-floating \{\s*bottom: calc\(env\(safe-area-inset-bottom, 0px\) \+ 1rem\)/);
-    expect(css).toMatch(/#root:has\(\.mobile-tabbar\) \.support-floating \{\s*bottom: calc\(var\(--mobile-tabbar-body-height\) \+ var\(--mobile-tabbar-bottom-padding\) \+ var\(--mobile-tabbar-bubble-rise\) \+ 1rem\)/);
+    expect(css).toMatch(/#root:has\(\.mobile-tabbar\) \.support-floating \{\s*bottom: calc\(var\(--mobile-tabbar-body-height\) \+ var\(--mobile-tabbar-bottom-padding\) \+ 1rem\)/);
     expect(tabBarStyles).toContain("height: calc(var(--mobile-tabbar-body-height) + var(--mobile-tabbar-bottom-padding))");
-    expect(tabBarStyles).toContain("top: calc(-1 * var(--mobile-tabbar-bubble-rise))");
+    expect(tabBarStyles).toContain("top: calc((var(--mobile-tabbar-body-height) - 40px) / 2)");
   });
 
   it("topbar horizontal padding grows to match the desktop content padding", () => {

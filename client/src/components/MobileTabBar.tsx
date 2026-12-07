@@ -5,12 +5,12 @@ import "../styles/lucian-khung-app.css";
 
 /**
  * Thanh điều hướng dưới cho bố cục điện thoại, gắn theo lựa chọn trong
- * DashboardLayout. Dán sát mép dưới màn hình.
- * Trình bày theo Lucian #041 (bản demo khung app đã duyệt): bong bóng đỏ
- * nổi lên trên tab đang mở, mép trên của thanh lõm xuống theo bong bóng
- * và trượt theo lò xo; chỉ tab đang mở mới hiện chữ. Các tab vẫn là link
- * điều hướng thật với aria-current; mục Chyusen mang chấm đỏ khi còn
- * thông báo Chyusen chưa đọc — cùng nguồn số đếm với chấm/badge ở sidebar.
+ * DashboardLayout. Khung kiểu Facebook (chủ app chốt 2026-12-07): viên
+ * thuốc trắng nổi tách khỏi mép màn hình, chỉ icon, tab đang mở nằm
+ * trong viên nền nhạt trượt theo lò xo (cơ chế --x từ Lucian #041).
+ * Các tab vẫn là link điều hướng thật với aria-current + aria-label;
+ * mục Chyusen mang chấm đỏ khi còn thông báo Chyusen chưa đọc — cùng
+ * nguồn số đếm với chấm/badge ở sidebar.
  */
 const TAB_ITEMS = [
   { icon: LayoutDashboard, label: "Thống kê", path: "/thong-ke" },
@@ -92,9 +92,8 @@ export default function MobileTabBar({ chyusenUnreadCount = 0 }: { chyusenUnread
     <nav
       ref={rootRef}
       aria-label="Điều hướng nhanh"
-      className={`mobile-tabbar fixed inset-x-0 bottom-0 z-50 border-t border-white/10 ux u041 lx-khung${activeIndex < 0 ? " u041-idle" : ""}`}
+      className={`mobile-tabbar fixed inset-x-0 bottom-0 z-50 ux u041 lx-khung${activeIndex < 0 ? " u041-idle" : ""}`}
     >
-      <span className="u041-shadow" aria-hidden="true" />
       <div className="u041-bar" aria-hidden="true" />
       <span className="u041-bub" aria-hidden="true" />
       <ul className="u041-tabs">
@@ -106,6 +105,7 @@ export default function MobileTabBar({ chyusenUnreadCount = 0 }: { chyusenUnread
               <Link
                 href={item.path}
                 aria-current={active ? "page" : undefined}
+                aria-label={item.label}
                 className="u041-tab"
               >
                 <span className="u041-ic" aria-hidden="true">
@@ -114,7 +114,6 @@ export default function MobileTabBar({ chyusenUnreadCount = 0 }: { chyusenUnread
                 {item.path === "/chyusen" && chyusenUnreadCount > 0 && (
                   <span className="u041-bd tab-dot bg-red-500" aria-hidden="true" />
                 )}
-                <span className="u041-lab">{item.label}</span>
               </Link>
             </li>
           );

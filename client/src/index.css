@@ -805,11 +805,12 @@
    ============================================================ */
 
 /* ============================================================
-   Hai thanh DÁN SÁT mép trên/dưới màn hình (không nổi lơ lửng):
-   thanh trên là dải dính full ngang ở đỉnh, thanh tab dán sát đáy.
-   Đệm ngang tính vùng an toàn tai thỏ khi xoay ngang; đệm dưới của
-   thanh tab chừa đúng vùng home indicator. Ngoài @layer để thắng
-   utility trong component.
+   Khung giao diện kiểu Facebook (chủ app chốt 2026-12-07):
+   thanh trên phẳng dính đỉnh, icon trần không hộp, chữ thương
+   hiệu đỏ đậm; thanh tab dưới là viên thuốc NỔI tách khỏi mép
+   màn hình (hình học nằm ở styles/lucian-khung-app.css).
+   Đệm ngang tính vùng an toàn tai thỏ khi xoay ngang. Ngoài
+   @layer để thắng utility trong component.
    ============================================================ */
 .app-topbar {
   /* Chừa vùng an toàn trên + 10px thở: chỉ tính vùng an toàn thì hàng
@@ -835,9 +836,9 @@
   }
 }
 :root {
-  --mobile-tabbar-body-height: 62px;
-  --mobile-tabbar-bottom-padding: calc(env(safe-area-inset-bottom, 0px) + 6px);
-  --mobile-tabbar-bubble-rise: 21px;
+  /* Viên thuốc tab dưới: cao 56px, cách đáy màn hình vùng an toàn + 10px. */
+  --mobile-tabbar-body-height: 56px;
+  --mobile-tabbar-bottom-padding: calc(env(safe-area-inset-bottom, 0px) + 10px);
 }
 
 .mobile-tabbar {
@@ -858,9 +859,9 @@
   display: none;
 }
 
-/* Chừa khoảng trống trên cả phần bong bóng của tab đang chọn. */
+/* Nút hỗ trợ nổi trên viên thuốc tab dưới. */
 #root:has(.mobile-tabbar) .support-floating {
-  bottom: calc(var(--mobile-tabbar-body-height) + var(--mobile-tabbar-bottom-padding) + var(--mobile-tabbar-bubble-rise) + 1rem);
+  bottom: calc(var(--mobile-tabbar-body-height) + var(--mobile-tabbar-bottom-padding) + 1rem);
   margin-right: env(safe-area-inset-right, 0px);
 }
 
@@ -1014,22 +1015,25 @@ html.light .tcg-logo-text {
   filter: drop-shadow(0 1px 1.5px rgba(120, 72, 20, 0.35));
 }
 
-/* --- Thanh trên cùng + nút thu gọn sidebar + tab bar điện thoại --- */
+/* --- Thanh trên cùng + nút thu gọn sidebar + tab bar điện thoại ---
+   Khung Facebook: thanh trên phẳng, không bóng đổ; nút trên thanh
+   là icon trần. Viên thuốc tab dưới tự mang nền/bóng của nó nên
+   host .mobile-tabbar trong suốt. */
 html.light .app-topbar {
   border-color: rgba(15, 35, 70, 0.10);
-  box-shadow: 0 12px 32px rgba(31, 54, 96, 0.16);
+  box-shadow: none;
 }
 html.light .sidebar-collapse-btn {
-  background: rgba(255, 255, 255, 0.88);
-  border-color: rgba(15, 35, 70, 0.16);
+  background: transparent;
+  border-color: transparent;
   color: #334155;
-  box-shadow: 0 8px 20px rgba(31, 54, 96, 0.25);
+  box-shadow: none;
 }
-html.light .sidebar-collapse-btn:hover { background: #FFFFFF; }
+html.light .sidebar-collapse-btn:hover { background: rgba(15, 35, 70, 0.06); }
 html.light .mobile-tabbar {
-  background: rgba(255, 255, 255, 0.80);
-  border-color: rgba(15, 35, 70, 0.10);
-  box-shadow: 0 18px 44px rgba(31, 54, 96, 0.28);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 html.light .mobile-tabbar a { color: #64748B; }
 html.light .mobile-tabbar a:hover { color: #334155; }

@@ -39,8 +39,8 @@ export function NotificationCenter() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative h-9 w-9 rounded-full text-foreground hover:bg-primary/10" aria-label="Mở thông báo">
-          <Bell className="h-5 w-5" />
+        <Button variant="ghost" size="icon" className="relative size-11 rounded-full text-foreground hover:bg-foreground/5" aria-label="Mở thông báo">
+          <Bell className="size-6" />
           {unreadCount > 0 && <span className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1 py-0.5 text-[10px] font-bold text-white">{unreadCount > 99 ? "99+" : unreadCount}</span>}
         </Button>
       </DropdownMenuTrigger>

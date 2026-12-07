@@ -137,22 +137,16 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* #041 Notched bottom tab bar — CSS as adapted in the approved layout
-   demo (full width, TCG red bubble, Chyusen dot badge), with these
-   port adaptations:
-   - the root is the fixed <nav> itself; its height is the 84px bar
-     plus the home-indicator strip that index.css already reserves via
-     .mobile-tabbar (env(safe-area-inset-bottom) + 6px), and the tab row
-     is lifted by the same strip so icons stay in the 84px zone;
-   - the bubble hangs 35px above the bar top (the demo's calc against
-     its 148px stage becomes a plain -35px against the nav);
-   - state selector [aria-selected="true"] becomes [aria-current="page"]
-     because the tabs stay real navigation links;
-   - when no tab matches the current route, .u041-idle hides the bubble
-     and the notch so the bar rests flat;
-   - one light-theme guard: index.css paints a sky background on the
-     active .mobile-tabbar link in html.light; the bubble replaces that
-     pill, so the background is removed again here. */
+/* Bottom tab bar — Facebook-style floating capsule (owner's call,
+   2026-12-07, from the Facebook iOS frame): a white pill detached from
+   the screen edges, icons only, the active tab's icon sits in a light
+   accent pill. The spring mechanics from Lucian #041 stay: --x chases
+   the active tab's centre and the pill (.u041-bub) slides with it.
+   Geometry lives in index.css vars: --mobile-tabbar-body-height is the
+   capsule height, --mobile-tabbar-bottom-padding the gap under it
+   (home-indicator safe area + 10px). The nav host itself stays
+   `fixed inset-x-0 bottom-0` (see the .u041 note below); only the
+   capsule inside floats. */
 .u041 {
   --x: 34px;
   width: 100%;
@@ -169,51 +163,38 @@
 }
 .u041-bar {
   position: absolute;
-  inset: 0;
-  border-radius: 24px 24px 0 0;
+  left: 10px;
+  right: 10px;
+  bottom: var(--mobile-tabbar-bottom-padding);
+  height: var(--mobile-tabbar-body-height);
+  border-radius: 999px;
   background: var(--ux-surface);
-  -webkit-mask: radial-gradient(circle 32px at var(--x) -4px, transparent 96%, #000 100%);
-  mask: radial-gradient(circle 32px at var(--x) -4px, transparent 96%, #000 100%);
-  box-shadow: 0 0 0 1px var(--ux-line);
+  box-shadow: 0 10px 28px -10px var(--ux-shadow-strong), 0 0 0 1px var(--ux-line);
 }
-.u041-shadow {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  top: 0;
-  border-radius: 28px 28px 0 0;
-  box-shadow: 0 24px 40px -24px var(--ux-shadow-strong);
-  pointer-events: none;
-}
+/* The sliding active pill (was the red bubble in the #041 design). */
 .u041-bub {
   position: absolute;
   left: var(--x);
-  top: calc(-1 * var(--mobile-tabbar-bubble-rise));
-  width: 40px;
+  top: calc((var(--mobile-tabbar-body-height) - 40px) / 2);
+  width: 56px;
   height: 40px;
-  margin-left: -20px;
-  border-radius: 50%;
-  background: var(--ux-grad);
-  box-shadow: 0 14px 26px -12px rgba(190, 40, 30, 0.55);
+  margin-left: -28px;
+  border-radius: 999px;
+  background: var(--ux-accent-soft);
   transition: opacity 0.3s;
 }
 .u041.u041-idle .u041-bub {
   opacity: 0;
 }
-.u041.u041-idle .u041-bar {
-  -webkit-mask: none;
-  mask: none;
-}
 .u041-tabs {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 10px;
+  right: 10px;
   bottom: var(--mobile-tabbar-bottom-padding);
   height: var(--mobile-tabbar-body-height);
   display: flex;
   margin: 0;
-  padding: 0 14px;
+  padding: 0 8px;
   list-style: none;
 }
 .u041-tabs > li {
@@ -241,11 +222,12 @@
 .u041-ic {
   position: absolute;
   left: 50%;
-  top: 13px;
-  width: 22px;
-  height: 22px;
-  margin-left: -11px;
-  transition: transform 0.55s var(--ux-spring), color 0.3s;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  transform: translateY(-50%);
+  transition: color 0.3s;
 }
 .u041-ic svg {
   width: 100%;
@@ -256,35 +238,16 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.u041-lab {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 7px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ux-ink);
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.3s, transform 0.45s var(--ux-spring);
-  white-space: nowrap;
-  text-align: center;
-}
 .u041-tab[aria-current="page"] .u041-ic {
-  transform: translateY(-25px);
-  color: var(--ux-accent-ink);
+  color: var(--ux-accent);
 }
 .u041-tab[aria-current="page"] .u041-ic svg {
   stroke-width: 2.2;
 }
-.u041-tab[aria-current="page"] .u041-lab {
-  opacity: 1;
-  transform: none;
-}
 .u041-bd {
   position: absolute;
-  left: calc(50% + 7px);
-  top: 15px;
+  left: calc(50% + 8px);
+  top: calc(50% - 15px);
   width: 9px;
   height: 9px;
   min-width: 9px;

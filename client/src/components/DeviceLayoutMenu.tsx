@@ -29,9 +29,9 @@ export function DeviceLayoutMenu({ value, onChange }: {
           type="button"
           aria-label={label}
           title={label}
-          className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sidebar-accent/15 shadow-sm transition-colors hover:bg-sidebar-accent/25 focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <CurrentIcon className="size-5" aria-hidden="true" />
+          <CurrentIcon className="size-6" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" collisionPadding={8} className="w-44 rounded-xl">
