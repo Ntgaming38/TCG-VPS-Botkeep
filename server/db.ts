@@ -943,7 +943,7 @@ export type MarketplaceAutoSyncSummary = {
   skipped: boolean;
 };
 
-const MARKETPLACE_AUTO_SYNC_CRON = "0 0 */6 * * *";
+const MARKETPLACE_AUTO_SYNC_CRON = "0 0 * * * *";
 const AUTO_SYNC_DELAY_MS = 350;
 
 export async function getMarketplaceAutoSyncConfig() {
@@ -999,11 +999,11 @@ export async function runMarketplaceAutoSync(taskUid: string): Promise<Marketpla
     return { checkedCount: 0, updatedCount: 0, failedCount: 0, skipped: true };
   }
 
-  const batchSize = Math.min(Math.max(config.batchSize || 12, 1), 20);
+  // Owner's rule (2026-12-09): sync every linked in-stock product in one
+  // run instead of a small rotating batch, so all prices refresh hourly.
   const linkedProducts = await db.select().from(products)
     .where(and(eq(products.status, "in_stock"), isNotNull(products.snkrdunkUrl)))
-    .orderBy(asc(products.snkrdunkLastSyncedAt))
-    .limit(batchSize);
+    .orderBy(asc(products.snkrdunkLastSyncedAt));
   const batch = await processMarketplaceAutoSyncBatch(linkedProducts, async (product) => {
     try {
       await syncSnkrdunkPriceForProduct(product.id, product.userId);

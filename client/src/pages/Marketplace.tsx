@@ -141,7 +141,7 @@ export default function Marketplace() {
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Theo dõi chênh lệch giá, trạng thái link và đồng bộ giá theo Rank Card đã chọn từ SNKRDUNK.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             <span className={`lx-sync-dot ${autoSyncStatus?.isEnabled ? "" : "warn"}`} aria-hidden="true" />
-            <span className={autoSyncStatus?.isEnabled ? "font-medium text-emerald-700" : "font-medium text-amber-700"}>{autoSyncStatus?.isEnabled ? `Tự động mỗi 6 giờ · tối đa ${autoSyncStatus.batchSize} sản phẩm/lần` : "Đang chuẩn bị đồng bộ tự động mỗi 6 giờ"}</span>
+            <span className={autoSyncStatus?.isEnabled ? "font-medium text-emerald-700" : "font-medium text-amber-700"}>{autoSyncStatus?.isEnabled ? "Tự động mỗi giờ · đồng bộ tất cả sản phẩm" : "Đang chuẩn bị đồng bộ tự động mỗi giờ"}</span>
             {autoSyncStatus?.lastRunStatus && <span className={`rounded-full px-2 py-0.5 font-semibold ${autoSyncStatus.lastRunStatus === "success" ? "bg-emerald-100 text-emerald-800" : autoSyncStatus.lastRunStatus === "partial" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-800"}`}>{marketplaceAutoSyncStatusLabel(autoSyncStatus.lastRunStatus)}</span>}
             {autoSyncStatus?.lastRunAt && <span className="text-muted-foreground">Lần gần nhất: {new Date(autoSyncStatus.lastRunAt).toLocaleString("vi-VN")}</span>}
           </div>

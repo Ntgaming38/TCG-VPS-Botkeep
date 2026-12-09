@@ -34,7 +34,7 @@ describe("Internal scheduler due checks", () => {
   });
 
   it("uses the cadence each job promises in the UI", () => {
-    expect(MARKETPLACE_AUTO_SYNC_INTERVAL_MS).toBe(6 * 60 * 60 * 1000);
+    expect(MARKETPLACE_AUTO_SYNC_INTERVAL_MS).toBe(60 * 60 * 1000);
     expect(SNKR_SHOP_AUTO_SYNC_INTERVAL_MS).toBe(60 * 60 * 1000);
     expect(CHYUSEN_MONITOR_INTERVAL_MS).toBeLessThan(60 * 60 * 1000);
     expect(SCHEDULER_TICK_MS).toBeLessThanOrEqual(5 * 60 * 1000);
@@ -60,6 +60,12 @@ describe("Internal scheduler wiring", () => {
     // retryFailedBackups alone never creates a new snapshot.
     expect(schedulerSource).toContain('runScheduledAutoBackup("selfhost-cron")');
     expect(schedulerSource).toContain("runDueAutoBackup()");
+  });
+
+  it("runs trash and activity-log cleanup itself on the tick", () => {
+    expect(schedulerSource).toContain('runTrashAutoCleanup("selfhost-cron")');
+    expect(schedulerSource).toContain("runActivityLogCleanup()");
+    expect(schedulerSource).toContain("runDueCleanups()");
   });
 
   it("is started by the server alongside the scheduled endpoints", () => {

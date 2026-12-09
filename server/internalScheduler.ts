@@ -1,4 +1,6 @@
 import { retryFailedBackups, runScheduledAutoBackup } from "./backupScheduler";
+import { runTrashAutoCleanup } from "./trashAutoCleanup";
+import { runActivityLogCleanup } from "./activityLogCleanup";
 import { eq } from "drizzle-orm";
 import {
   chyusenMonitorConfig,
@@ -34,7 +36,7 @@ import {
  */
 export const INTERNAL_SCHEDULER_TASK_UID = "internal-scheduler";
 
-export const MARKETPLACE_AUTO_SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000;
+export const MARKETPLACE_AUTO_SYNC_INTERVAL_MS = 60 * 60 * 1000;
 export const SNKR_SHOP_AUTO_SYNC_INTERVAL_MS = 60 * 60 * 1000;
 /** Chyusen monitor keeps no lastRunAt column; its hourly cadence comes from
  * its cron expression ("0 0 * * * *"). 55 minutes keeps at least one run
@@ -42,7 +44,7 @@ export const SNKR_SHOP_AUTO_SYNC_INTERVAL_MS = 60 * 60 * 1000;
 export const CHYUSEN_MONITOR_INTERVAL_MS = 55 * 60 * 1000;
 export const SCHEDULER_TICK_MS = 5 * 60 * 1000;
 
-const MARKETPLACE_AUTO_SYNC_CRON = "0 0 */6 * * *";
+const MARKETPLACE_AUTO_SYNC_CRON = "0 0 * * * *";
 const CHYUSEN_MONITOR_CRON = "0 0 * * * *";
 
 /** A job is due when it has never run or its last run is at least one interval old. */
@@ -222,11 +224,35 @@ export async function runDueAutoBackup(): Promise<void> {
   }
 }
 
+const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+let lastCleanupRunAt: Date | null = null;
+
+/**
+ * Trash auto-cleanup and sensitive activity-log cleanup had the same gap
+ * as auto-backup: only reachable via /api/scheduled/* endpoints that no
+ * external cron calls on Botkeep. Both runners self-gate on their
+ * retention settings; the hourly in-memory gate just avoids pointless
+ * queries on every 5-minute tick.
+ */
+export async function runDueCleanups(now: Date = new Date()): Promise<void> {
+  if (!isSyncDue(lastCleanupRunAt, CLEANUP_INTERVAL_MS, now)) return;
+  lastCleanupRunAt = now;
+  const trash = await runTrashAutoCleanup("selfhost-cron");
+  if (trash.purgedCount > 0) {
+    console.log(`[Internal scheduler] Trash auto cleanup: purged ${trash.purgedCount}.`);
+  }
+  const activity = await runActivityLogCleanup();
+  if (activity.deletedCount > 0) {
+    console.log(`[Internal scheduler] Activity log cleanup: deleted ${activity.deletedCount}.`);
+  }
+}
+
 /** Starts the scheduler: one immediate catch-up pass, then a steady tick. */
 export function startInternalScheduler(): NodeJS.Timeout {
   const tick = () => {
     void retryFailedBackups().catch(error => console.error("[Backup retry]", error));
     void runDueAutoBackup().catch(error => console.error("[Internal scheduler] Auto backup failed:", errorMessage(error)));
+    void runDueCleanups().catch(error => console.error("[Internal scheduler] Cleanup failed:", errorMessage(error)));
     void runDueAutoSyncJobs();
   };
   tick();

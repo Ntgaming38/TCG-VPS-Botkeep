@@ -1,5 +1,13 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.27 — 2026-12-09
+
+Dọn thùng rác tự động và dọn nhật ký nhạy cảm cũng bị sót như sao lưu tự động: chỉ chạy khi cron bên ngoài gọi /api/scheduled/*, mà Botkeep không có cron đó. Nay bộ lập lịch nội bộ tự chạy cả hai mỗi giờ (mỗi hàm tự kiểm tra hạn lưu trữ đã cấu hình, chỉ ghi log khi thật sự dọn được mục nào). `server/internalScheduler.test.ts` thêm kiểm tra khóa lỗi này.
+
+## 1.2.26 — 2026-12-09
+
+Đồng bộ giá Marketplace theo yêu cầu của chủ app: tăng nhịp từ 6 giờ/lần lên mỗi giờ một lần và đồng bộ tất cả sản phẩm còn hàng có gắn link SNKRDUNK trong một lần chạy, thay vì lô xoay vòng tối đa 12 sản phẩm khiến giá từng sản phẩm vài ngày mới tươi lại. Bỏ ô chọn kích thước lô trong Cài đặt; chữ hiển thị ở Marketplace/Cài đặt cập nhật theo nhịp mới. Tăng bộ đệm giao diện PWA lên v26.
+
 ## 1.2.25 — 2026-12-09
 
 Sao lưu tự động không chạy trên Botkeep: bộ lập lịch nội bộ chỉ thử lại các bản sao lưu đã lỗi (retryFailedBackups) mà không hề gọi tạo bản sao lưu theo lịch — việc tạo bản mới chỉ chờ cron bên ngoài gọi /api/scheduled/auto-backup, mà Botkeep không có cron đó. Nay mỗi nhịp lập lịch (5 phút) gọi thêm runScheduledAutoBackup("selfhost-cron"); hàm này tự kiểm tra tài khoản nào đã bật và đã tới hạn tuần/tháng chưa nên không tạo thừa. `server/internalScheduler.test.ts` thêm kiểm tra khóa lỗi này.
