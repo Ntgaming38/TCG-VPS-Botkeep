@@ -1,4 +1,4 @@
-import { retryFailedBackups } from "./backupScheduler";
+import { retryFailedBackups, runScheduledAutoBackup } from "./backupScheduler";
 import { eq } from "drizzle-orm";
 import {
   chyusenMonitorConfig,
@@ -207,14 +207,30 @@ export async function runDueAutoSyncJobs(now: Date = new Date()): Promise<void> 
   }
 }
 
+/**
+ * Runs the scheduled auto-backup for every account that enabled it.
+ * runScheduledAutoBackup self-gates on each account's frequency
+ * (weekly/monthly) and last run, so calling it every tick is cheap.
+ * Before 1.2.25 only retryFailedBackups ran here, so on Botkeep —
+ * where no external cron calls /api/scheduled/auto-backup — scheduled
+ * backups were never created at all.
+ */
+export async function runDueAutoBackup(): Promise<void> {
+  const summary = await runScheduledAutoBackup("selfhost-cron");
+  if (summary.status !== "skipped") {
+    console.log(`[Internal scheduler] Auto backup: ${summary.summary}`);
+  }
+}
+
 /** Starts the scheduler: one immediate catch-up pass, then a steady tick. */
 export function startInternalScheduler(): NodeJS.Timeout {
-  void retryFailedBackups().catch(error => console.error("[Backup retry]", error));
-  void runDueAutoSyncJobs();
-  const timer = setInterval(() => {
+  const tick = () => {
     void retryFailedBackups().catch(error => console.error("[Backup retry]", error));
+    void runDueAutoBackup().catch(error => console.error("[Internal scheduler] Auto backup failed:", errorMessage(error)));
     void runDueAutoSyncJobs();
-  }, SCHEDULER_TICK_MS);
+  };
+  tick();
+  const timer = setInterval(tick, SCHEDULER_TICK_MS);
   timer.unref?.();
   return timer;
 }

@@ -1,5 +1,9 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.25 — 2026-12-09
+
+Sao lưu tự động không chạy trên Botkeep: bộ lập lịch nội bộ chỉ thử lại các bản sao lưu đã lỗi (retryFailedBackups) mà không hề gọi tạo bản sao lưu theo lịch — việc tạo bản mới chỉ chờ cron bên ngoài gọi /api/scheduled/auto-backup, mà Botkeep không có cron đó. Nay mỗi nhịp lập lịch (5 phút) gọi thêm runScheduledAutoBackup("selfhost-cron"); hàm này tự kiểm tra tài khoản nào đã bật và đã tới hạn tuần/tháng chưa nên không tạo thừa. `server/internalScheduler.test.ts` thêm kiểm tra khóa lỗi này.
+
 ## 1.2.24 — 2026-12-07
 
 Nút chat hỗ trợ nổi ("Cần hỗ trợ?") từ nay chỉ hiển thị ở mục Thống kê, ẩn ở mọi mục khác theo yêu cầu của chủ app. `server/supportSuggestions.test.ts` thêm kiểm tra khóa quy tắc này.

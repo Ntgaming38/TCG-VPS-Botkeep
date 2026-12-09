@@ -54,6 +54,14 @@ describe("Internal scheduler wiring", () => {
     expect(schedulerSource).not.toContain(".set({ scheduleCronTaskUid: INTERNAL_SCHEDULER_TASK_UID, isEnabled");
   });
 
+  it("runs the scheduled auto-backup itself, not only failed-backup retries", () => {
+    // On Botkeep no external cron calls /api/scheduled/auto-backup, so the
+    // internal scheduler must create scheduled backups on its own tick;
+    // retryFailedBackups alone never creates a new snapshot.
+    expect(schedulerSource).toContain('runScheduledAutoBackup("selfhost-cron")');
+    expect(schedulerSource).toContain("runDueAutoBackup()");
+  });
+
   it("is started by the server alongside the scheduled endpoints", () => {
     expect(serverSource).toContain("startInternalScheduler()");
     expect(serverSource).toContain('app.post("/api/scheduled/marketplace-auto-sync"');
