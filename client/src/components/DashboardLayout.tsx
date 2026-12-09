@@ -461,7 +461,7 @@ function DashboardLayoutContent({
             <NotificationCenter />
           </div>
         </div>
-        <div className={`flex-1 px-4 pt-4 ${isMobile ? "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]" : "pb-4 md:p-6"}`}>{children}</div>
+        <div className={`flex-1 px-4 pt-4 ${isMobile && location === "/thong-ke" ? "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]" : "pb-4 md:p-6"}`}>{children}</div>
       </SidebarInset>
       {isMobile && <MobileTabBar chyusenUnreadCount={unreadChyusenCount} />}
       {/* Floating support chat lives inside the authenticated shell

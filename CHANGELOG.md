@@ -1,5 +1,13 @@
 # Lịch sử bản vá TCG Manager
 
+## 1.2.29 — 2026-12-09
+
+Thanh viên thuốc chỉ hiện ở trang Thống kê, ẩn hẳn ở mọi trang khác theo yêu cầu của chủ app (điều hướng ở các trang khác qua menu thanh bên); khoảng đệm đáy dành cho thanh cũng chỉ giữ ở Thống kê. `server/mobileUiUpgrade.test.ts` thêm kiểm tra khóa quy tắc này. Tăng bộ đệm giao diện PWA lên v28.
+
+## 1.2.28 — 2026-12-09
+
+Thanh viên thuốc dưới cùng ẩn/hiện theo chiều vuốt kiểu Facebook theo yêu cầu của chủ app: vuốt xuống để lướt nội dung thì thanh trượt ẩn xuống dưới mép màn hình, vuốt lên hoặc về gần đầu trang thì hiện lại; chuyển trang luôn hiện. `server/mobileUiUpgrade.test.ts` thêm kiểm tra khóa hành vi này. Tăng bộ đệm giao diện PWA lên v27.
+
 ## 1.2.27 — 2026-12-09
 
 Dọn thùng rác tự động và dọn nhật ký nhạy cảm cũng bị sót như sao lưu tự động: chỉ chạy khi cron bên ngoài gọi /api/scheduled/*, mà Botkeep không có cron đó. Nay bộ lập lịch nội bộ tự chạy cả hai mỗi giờ (mỗi hàm tự kiểm tra hạn lưu trữ đã cấu hình, chỉ ghi log khi thật sự dọn được mục nào). `server/internalScheduler.test.ts` thêm kiểm tra khóa lỗi này.

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { DollarSign, LayoutDashboard, ShoppingCart, Ticket, Warehouse } from "lucide-react";
 import "../styles/lucian-khung-app.css";
@@ -26,7 +26,46 @@ function isTabActive(location: string, path: string) {
 
 export default function MobileTabBar({ chyusenUnreadCount = 0 }: { chyusenUnreadCount?: number }) {
   const [location] = useLocation();
+  const [hidden, setHidden] = useState(false);
   const rootRef = useRef<HTMLElement | null>(null);
+
+  /* Facebook-style hide on scroll (owner's call, 2026-12-09): scrolling
+     down slides the pill away, scrolling up (or reaching the top)
+     brings it back. A small accumulated-delta threshold keeps it from
+     flickering on jitter; route changes always show it again. */
+  useEffect(() => {
+    setHidden(false);
+    let lastY = window.scrollY;
+    let accumulated = 0;
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const y = window.scrollY;
+        const delta = y - lastY;
+        lastY = y;
+        if (y < 80) {
+          accumulated = 0;
+          setHidden(false);
+          return;
+        }
+        accumulated += delta;
+        if (accumulated > 24) {
+          setHidden(true);
+          accumulated = 0;
+        } else if (accumulated < -24) {
+          setHidden(false);
+          accumulated = 0;
+        }
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [location]);
   const animRef = useRef({ x: 0, v: 0, target: 0, raf: 0, mounted: false });
   const activeIndex = TAB_ITEMS.findIndex((item) => isTabActive(location, item.path));
 
@@ -88,11 +127,16 @@ export default function MobileTabBar({ chyusenUnreadCount = 0 }: { chyusenUnread
     };
   }, [activeIndex]);
 
+  // Owner's rule (2026-12-09): the pill bar shows only on the Thống kê
+  // page; every other section hides it entirely (navigation there goes
+  // through the sidebar sheet).
+  if (location !== "/thong-ke") return null;
+
   return (
     <nav
       ref={rootRef}
       aria-label="Điều hướng nhanh"
-      className={`mobile-tabbar fixed inset-x-0 bottom-0 z-50 ux u041 lx-khung${activeIndex < 0 ? " u041-idle" : ""}`}
+      className={`mobile-tabbar fixed inset-x-0 bottom-0 z-50 ux u041 lx-khung${activeIndex < 0 ? " u041-idle" : ""}${hidden ? " u041-hidden" : ""}`}
     >
       <div className="u041-bar" aria-hidden="true" />
       <span className="u041-bub" aria-hidden="true" />

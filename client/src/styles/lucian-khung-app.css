@@ -160,6 +160,19 @@
 }
 .lx-khung.u041 {
   height: calc(var(--mobile-tabbar-body-height) + var(--mobile-tabbar-bottom-padding));
+  transition: transform 0.35s var(--ux-ease), opacity 0.3s var(--ux-ease);
+}
+/* Hide on scroll down, show on scroll up (Facebook-style, 2026-12-09):
+   MobileTabBar toggles .u041-hidden from the window scroll direction. */
+.lx-khung.u041.u041-hidden {
+  transform: translateY(120%);
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lx-khung.u041 {
+    transition: none;
+  }
 }
 .u041-bar {
   position: absolute;

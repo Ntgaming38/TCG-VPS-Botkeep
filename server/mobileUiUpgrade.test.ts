@@ -39,9 +39,21 @@ describe("Mobile bottom tab bar", () => {
     expect(layout).toContain("isMobile && <MobileTabBar");
   });
 
+  it("hides on scroll down and returns on scroll up, Facebook-style", () => {
+    expect(tabBar).toContain('window.addEventListener("scroll", onScroll, { passive: true })');
+    expect(tabBar).toContain('" u041-hidden"');
+    const khungCss = readClientFile("styles/lucian-khung-app.css");
+    expect(khungCss).toContain(".lx-khung.u041.u041-hidden");
+    expect(khungCss).toMatch(/\.u041-hidden \{[^}]*transform: translateY\(120%\)/);
+  });
+
+  it("shows only on the Thống kê page, hidden on every other section", () => {
+    expect(tabBar).toContain('if (location !== "/thong-ke") return null;');
+  });
+
   it("reserves bottom space on mobile so content is not hidden behind the bar", () => {
     const layout = readClientFile("components/DashboardLayout.tsx");
-    expect(layout).toContain('isMobile ? "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"');
+    expect(layout).toContain('isMobile && location === "/thong-ke" ? "pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]"');
   });
 });
 
